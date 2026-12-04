@@ -1,0 +1,250 @@
+from datetime import datetime
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+from app.db.models import DocumentStatus, MessageRole, OrganizationRole
+
+
+class UserCreate(BaseModel):
+    email: EmailStr
+    full_name: str = Field(min_length=1, max_length=200)
+    password: str = Field(min_length=12, max_length=128)
+
+    @field_validator("full_name")
+    @classmethod
+    def validate_full_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Full name cannot be blank")
+        return value
+
+
+class UserLogin(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=128)
+
+
+class UserRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    email: EmailStr
+    full_name: str
+    is_active: bool
+
+
+class TokenRead(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+
+
+class OrganizationCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    slug: str | None = Field(default=None, min_length=1, max_length=100)
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Organization name cannot be blank")
+        return value
+
+
+class OrganizationUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        if not value:
+            raise ValueError("Organization name cannot be blank")
+        return value
+
+
+class OrganizationRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    name: str
+    slug: str
+    is_active: bool
+    created_at: datetime
+
+
+class OrganizationMembershipRead(BaseModel):
+    organization: OrganizationRead
+    role: OrganizationRole
+
+
+class KnowledgeBaseCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=5000)
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Knowledge base name cannot be blank")
+        return value
+
+
+class KnowledgeBaseUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=5000)
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        if not value:
+            raise ValueError("Knowledge base name cannot be blank")
+        return value
+
+
+class KnowledgeBaseRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    organization_id: UUID
+    created_by_id: UUID
+    name: str
+    description: str | None
+    is_active: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class DocumentRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    organization_id: UUID
+    knowledge_base_id: UUID
+    uploaded_by_id: UUID
+    filename: str
+    content_type: str
+    size_bytes: int
+    checksum_sha256: str | None
+    status: DocumentStatus
+    page_count: int | None
+    chunk_count: int
+    error_code: str | None
+    error_message: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class DocumentStatusRead(BaseModel):
+    id: UUID
+    status: DocumentStatus
+    page_count: int | None
+    chunk_count: int
+    error_code: str | None
+    error_message: str | None
+
+
+class DocumentUploadAccepted(BaseModel):
+    documents: list[DocumentRead]
+
+
+class ConversationCreate(BaseModel):
+    knowledge_base_id: UUID
+    title: str = Field(default="New conversation", min_length=1, max_length=300)
+
+    @field_validator("title")
+    @classmethod
+    def validate_title(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Conversation title cannot be blank")
+        return value
+
+
+class ConversationUpdate(BaseModel):
+    title: str = Field(min_length=1, max_length=300)
+
+    @field_validator("title")
+    @classmethod
+    def validate_title(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Conversation title cannot be blank")
+        return value
+
+
+class ConversationRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    organization_id: UUID
+    knowledge_base_id: UUID
+    user_id: UUID
+    title: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class CitationRead(BaseModel):
+    citation_index: int
+    chunk_id: UUID
+    document_id: UUID
+    filename: str
+    page_number: int | None
+    section_heading: str | None
+    excerpt: str
+
+
+class MessageRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    conversation_id: UUID
+    role: MessageRole
+    content: str
+    token_count: int | None
+    created_at: datetime
+    citations: list[CitationRead] = Field(default_factory=list)
+
+
+class ConversationDetail(ConversationRead):
+    messages: list[MessageRead]
+
+
+class ChatMessageCreate(BaseModel):
+    content: str = Field(min_length=1, max_length=20000)
+
+    @field_validator("content")
+    @classmethod
+    def validate_content(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Message cannot be blank")
+        return value
+
+
+class RecentConversationRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    knowledge_base_id: UUID
+    title: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class AnalyticsDashboard(BaseModel):
+    total_documents: int
+    total_knowledge_bases: int
+    total_storage_bytes: int
+    total_questions: int
+    recent_documents: list[DocumentRead]
+    recent_conversations: list[RecentConversationRead]
+    processing_status_breakdown: dict[str, int]
