@@ -114,3 +114,25 @@ export interface AnalyticsDashboard {
   recent_conversations: RecentConversation[];
   processing_status_breakdown: Record<string, number>;
 }
+
+export type ExtractionFieldType = "string" | "number" | "date" | "boolean";
+
+export interface ExtractionField {
+  name: string;
+  type: ExtractionFieldType;
+  description: string;
+}
+
+export interface ExtractionResultRow {
+  document_id: string;
+  document_name: string;
+  data: Record<string, string | number | boolean | null>;
+  error: string | null;
+  extraction_status: "complete" | "partial" | "empty_extraction" | "failed";
+  fields_populated: string;
+}
+
+export interface ExtractionResult {
+  columns: ExtractionField[];
+  rows: ExtractionResultRow[];
+}

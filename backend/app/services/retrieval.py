@@ -1,14 +1,17 @@
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal, Protocol, Sequence
 from uuid import UUID
 
 from sqlalchemy import func, select, union_all
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.db.models import Document, DocumentChunk, DocumentStatus
 
 RetrievalMode = Literal["semantic", "keyword", "hybrid"]
+
+
+class RetrievalSession(Protocol):
+    async def execute(self, statement: Any) -> Any: ...
 
 
 @dataclass(frozen=True)
@@ -29,6 +32,7 @@ def build_retrieval_statement(
     query_embedding: list[float] | None,
     mode: RetrievalMode = "hybrid",
     limit: int = 8,
+    document_id: UUID | None = None,
 ):
     if limit < 1:
         raise ValueError("limit must be positive")
@@ -37,6 +41,7 @@ def build_retrieval_statement(
     if mode in {"semantic", "hybrid"} and query_embedding is None:
         raise ValueError("A query embedding is required for semantic or hybrid retrieval")
     candidate_limit = min(max(limit * 4, limit), 200)
+    document_filter = [Document.id == document_id] if document_id is not None else []
 
     ranked_queries = []
     if mode in {"semantic", "hybrid"}:
@@ -57,6 +62,7 @@ def build_retrieval_statement(
                 Document.knowledge_base_id == knowledge_base_id,
                 Document.status == DocumentStatus.COMPLETED,
                 DocumentChunk.embedding.is_not(None),
+                *document_filter,
             )
             .order_by(distance.asc(), DocumentChunk.id.asc())
             .limit(candidate_limit)
@@ -72,8 +78,9 @@ def build_retrieval_statement(
         )
 
     if mode in {"keyword", "hybrid"}:
-        ts_query = func.plainto_tsquery("english", query)
-        keyword_score = func.ts_rank_cd(DocumentChunk.search_tsv, ts_query)
+        search_vector = func.to_tsvector("simple", DocumentChunk.content)
+        ts_query = func.websearch_to_tsquery("simple", query)
+        keyword_score = func.ts_rank_cd(search_vector, ts_query)
         keyword_ranked = (
             select(
                 DocumentChunk.id.label("chunk_id"),
@@ -89,8 +96,8 @@ def build_retrieval_statement(
                 Document.organization_id == organization_id,
                 Document.knowledge_base_id == knowledge_base_id,
                 Document.status == DocumentStatus.COMPLETED,
-                DocumentChunk.search_tsv.is_not(None),
-                DocumentChunk.search_tsv.op("@@")(ts_query),
+                search_vector.op("@@")(ts_query),
+                *document_filter,
             )
             .order_by(keyword_score.desc(), DocumentChunk.id.asc())
             .limit(candidate_limit)
@@ -131,6 +138,7 @@ def build_retrieval_statement(
             Document.organization_id == organization_id,
             Document.knowledge_base_id == knowledge_base_id,
             Document.status == DocumentStatus.COMPLETED,
+            *document_filter,
         )
         .order_by(fused_ranks.c.score.desc(), DocumentChunk.id.asc())
         .limit(limit)
@@ -138,7 +146,7 @@ def build_retrieval_statement(
 
 
 async def retrieve_chunks(
-    session: AsyncSession,
+    session: RetrievalSession,
     organization_id: UUID,
     knowledge_base_id: UUID,
     query: str,
@@ -146,33 +154,112 @@ async def retrieve_chunks(
     mode: RetrievalMode = "hybrid",
     limit: int = 8,
     min_score: float | None = None,
+    document_ids: Sequence[UUID] | None = None,
+    per_document_limit: int = 4,
 ) -> list[RetrievedChunk]:
-    statement = build_retrieval_statement(
-        organization_id=organization_id,
-        knowledge_base_id=knowledge_base_id,
-        query=query,
-        query_embedding=query_embedding,
-        mode=mode,
-        limit=limit,
-    )
-    result = await session.execute(statement)
+    if per_document_limit < 1:
+        raise ValueError("per_document_limit must be positive")
+
+    if document_ids is None:
+        statements = [
+            build_retrieval_statement(
+                organization_id=organization_id,
+                knowledge_base_id=knowledge_base_id,
+                query=query,
+                query_embedding=query_embedding,
+                mode=mode,
+                limit=limit,
+            )
+        ]
+    else:
+        statements = [
+            build_retrieval_statement(
+                organization_id=organization_id,
+                knowledge_base_id=knowledge_base_id,
+                query=query,
+                query_embedding=query_embedding,
+                mode=mode,
+                limit=per_document_limit,
+                document_id=document_id,
+            )
+            for document_id in dict.fromkeys(document_ids)
+        ]
+
     if min_score is not None:
         threshold = min_score
     elif mode == "semantic":
-        threshold = settings.retrieval_semantic_min_similarity
+        threshold = -1.0
     else:
         threshold = settings.retrieval_min_score
-    chunks = [
-        RetrievedChunk(
-            id=row.id,
-            document_id=row.document_id,
-            filename=row.filename,
-            page_number=row.page_number,
-            section_heading=row.section_heading,
-            content=row.content,
-            score=float(row.score),
+
+    chunks: list[RetrievedChunk] = []
+    for statement in statements:
+        result = await session.execute(statement)
+        chunks.extend(
+            RetrievedChunk(
+                id=row.id,
+                document_id=row.document_id,
+                filename=row.filename,
+                page_number=row.page_number,
+                section_heading=row.section_heading,
+                content=row.content,
+                score=float(row.score),
+            )
+            for row in result.all()
+            if float(row.score) >= threshold
         )
-        for row in result.all()
-        if float(row.score) >= threshold
-    ]
     return chunks
+
+
+async def retrieve_chunks_for_queries(
+    session: RetrievalSession,
+    organization_id: UUID,
+    knowledge_base_id: UUID,
+    queries: Sequence[str],
+    query_embeddings: Sequence[list[float] | None],
+    mode: RetrievalMode = "hybrid",
+    limit: int = 8,
+    document_ids: Sequence[UUID] | None = None,
+    per_document_limit: int = 4,
+) -> list[RetrievedChunk]:
+    if not queries or len(queries) != len(query_embeddings):
+        raise ValueError("Each retrieval query must have a matching embedding")
+    if limit < 1 or per_document_limit < 1:
+        raise ValueError("Retrieval limits must be positive")
+
+    combined: dict[UUID, tuple[RetrievedChunk, float]] = {}
+    for query, embedding in zip(queries, query_embeddings, strict=True):
+        query_chunks = await retrieve_chunks(
+            session=session,
+            organization_id=organization_id,
+            knowledge_base_id=knowledge_base_id,
+            query=query,
+            query_embedding=embedding,
+            mode=mode,
+            limit=limit,
+            document_ids=document_ids,
+            per_document_limit=per_document_limit,
+        )
+        for rank, chunk in enumerate(query_chunks, start=1):
+            previous = combined.get(chunk.id)
+            combined[chunk.id] = (
+                chunk,
+                (previous[1] if previous else 0.0)
+                + 1.0 / (settings.retrieval_rrf_k + rank),
+            )
+
+    if document_ids:
+        grouped: dict[UUID, list[tuple[RetrievedChunk, float]]] = {}
+        for item in combined.values():
+            grouped.setdefault(item[0].document_id, []).append(item)
+        balanced: list[RetrievedChunk] = []
+        for document_id in dict.fromkeys(document_ids):
+            ranked = sorted(
+                grouped.get(document_id, []),
+                key=lambda item: (-item[1], str(item[0].id)),
+            )
+            balanced.extend(chunk for chunk, _ in ranked[:per_document_limit])
+        return balanced
+
+    ranked = sorted(combined.values(), key=lambda item: (-item[1], str(item[0].id)))
+    return [chunk for chunk, _ in ranked[:limit]]

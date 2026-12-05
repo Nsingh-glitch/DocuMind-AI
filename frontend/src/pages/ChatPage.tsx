@@ -65,6 +65,8 @@ export function ChatPage() {
   const [liveCitations, setLiveCitations] = useState<Citation[]>([]);
   const [citationsByMessage, setCitationsByMessage] = useState<Record<string, Citation[]>>({});
   const [selectedCitation, setSelectedCitation] = useState<Citation | null>(null);
+  const [compareEnabled, setCompareEnabled] = useState(false);
+  const [selectedDocumentIds, setSelectedDocumentIds] = useState<string[]>([]);
   const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState("");
   const [editingId, setEditingId] = useState("");
@@ -101,6 +103,14 @@ export function ChatPage() {
     queryFn: api.knowledgeBases,
   });
   const activeKnowledgeBaseId = knowledgeBaseId || knowledgeBases.data?.[0]?.id || "";
+  const documents = useQuery({
+    queryKey: ["documents", activeKnowledgeBaseId],
+    queryFn: () => api.documents(activeKnowledgeBaseId),
+    enabled: Boolean(activeKnowledgeBaseId),
+  });
+  const completedDocuments = (documents.data ?? []).filter(
+    (document) => document.status === "completed",
+  );
   const conversations = useQuery({
     queryKey: ["conversations", activeKnowledgeBaseId],
     queryFn: () => api.conversations(activeKnowledgeBaseId),
@@ -174,6 +184,24 @@ export function ChatPage() {
       setKnowledgeBaseId(conversation.data.knowledge_base_id);
     }
   }, [conversation.data, activeKnowledgeBaseId]);
+
+  useEffect(() => {
+    setCompareEnabled(false);
+    setSelectedDocumentIds([]);
+  }, [activeKnowledgeBaseId]);
+
+  useEffect(() => {
+    if (!documents.data) return;
+    const completedIds = new Set(
+      documents.data
+        .filter((document) => document.status === "completed")
+        .map((document) => document.id),
+    );
+    setSelectedDocumentIds((current) => {
+      const next = current.filter((id) => completedIds.has(id));
+      return next.length === current.length ? current : next;
+    });
+  }, [documents.data]);
 
   useEffect(() => {
     if (!conversation.data) return;
@@ -426,7 +454,15 @@ export function ChatPage() {
     let assistantMessageId = "";
     let candidateTokens = 0;
     try {
-      for await (const item of streamMessage(targetConversationId, content, controller.signal)) {
+      const shouldCompare = compareEnabled && selectedDocumentIds.length >= 2;
+      for await (const item of streamMessage(
+        targetConversationId,
+        content,
+        controller.signal,
+        shouldCompare
+          ? { documentIds: selectedDocumentIds, mode: "compare" }
+          : { mode: "chat" },
+      )) {
         if (!isPayload(item.data)) continue;
         if (item.event === "token" && typeof item.data.text === "string") {
           const text = item.data.text;
@@ -645,6 +681,67 @@ export function ChatPage() {
           <div className="scroll-end-anchor" />
         </div>
         <div className="chat-composer-area">
+          {activeKnowledgeBaseId && (
+            <div className={`compare-bar${compareEnabled ? " compare-bar-open" : ""}`}>
+              <div className="compare-bar-heading">
+                <button
+                  type="button"
+                  className={`compare-toggle${compareEnabled ? " active" : ""}`}
+                  aria-pressed={compareEnabled}
+                  onClick={() => {
+                    if (compareEnabled) setSelectedDocumentIds([]);
+                    setCompareEnabled(!compareEnabled);
+                  }}
+                >
+                  <BookOpenText size={13} />
+                  <span>Compare docs</span>
+                  <i />
+                </button>
+                {compareEnabled && selectedDocumentIds.length >= 2 ? (
+                  <span className="compare-badge">
+                    Comparing {selectedDocumentIds.length} documents
+                  </span>
+                ) : compareEnabled ? (
+                  <span className="compare-hint">Select at least two</span>
+                ) : null}
+              </div>
+              {compareEnabled && (
+                <div className="compare-document-list">
+                  {documents.isLoading ? (
+                    <span className="compare-empty">Loading completed documents…</span>
+                  ) : documents.isError ? (
+                    <span className="compare-empty compare-error">{documents.error.message}</span>
+                  ) : completedDocuments.length ? (
+                    completedDocuments.map((document) => {
+                      const selected = selectedDocumentIds.includes(document.id);
+                      return (
+                        <button
+                          key={document.id}
+                          type="button"
+                          className={`compare-document-chip${selected ? " selected" : ""}`}
+                          aria-pressed={selected}
+                          title={document.filename}
+                          onClick={() => setSelectedDocumentIds((current) =>
+                            selected
+                              ? current.filter((id) => id !== document.id)
+                              : [...current, document.id],
+                          )}
+                        >
+                          <FileText size={12} />
+                          <span>{document.filename}</span>
+                          {selected && <Check size={12} />}
+                        </button>
+                      );
+                    })
+                  ) : (
+                    <span className="compare-empty">
+                      Add and finish indexing at least two documents to compare them.
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
           {!streaming && <div className="composer-hint"><span className="composer-shield">✦</span> Answers are grounded in your selected collection</div>}
           <form className="chat-composer" onSubmit={(event) => void send(event)}>
             <textarea
@@ -792,6 +889,34 @@ function renderCitedText(
         </p>
       );
     }
+    if (block.type === "table") {
+      return (
+        <div className="markdown-table-scroll" key={`table-${index}`}>
+          <table className="markdown-table">
+            <thead>
+              <tr>
+                {block.headers.map((cell, cellIndex) => (
+                  <th key={`header-${cellIndex}`}>
+                    {renderInlineMarkdown(cell, byIndex, onCitation)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {block.rows.map((row, rowIndex) => (
+                <tr key={`row-${rowIndex}`}>
+                  {block.headers.map((_, cellIndex) => (
+                    <td key={`cell-${cellIndex}`}>
+                      {renderInlineMarkdown(row[cellIndex] ?? "", byIndex, onCitation)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+    }
     if (block.type === "unordered-list") {
       return (
         <ul className="markdown-list" key={`list-${index}`}>
@@ -817,6 +942,7 @@ function renderCitedText(
 
 type MarkdownBlock =
   | { type: "paragraph"; text: string }
+  | { type: "table"; headers: string[]; rows: string[][] }
   | { type: "unordered-list" | "ordered-list"; items: string[] };
 
 function parseMarkdownBlocks(content: string): MarkdownBlock[] {
@@ -839,7 +965,39 @@ function parseMarkdownBlocks(content: string): MarkdownBlock[] {
     }
   };
 
-  for (const line of content.split(/\r?\n/)) {
+  const lines = content.split(/\r?\n/);
+  const parseTableCells = (line: string) =>
+    line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((cell) => cell.trim());
+  const isTableDelimiter = (line: string) => {
+    const cells = parseTableCells(line);
+    return cells.length >= 2 && cells.every((cell) => /^:?-{3,}:?$/.test(cell));
+  };
+
+  for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
+    const line = lines[lineIndex];
+    if (
+      line.includes("|") &&
+      lineIndex + 1 < lines.length &&
+      isTableDelimiter(lines[lineIndex + 1])
+    ) {
+      flushParagraph();
+      flushList();
+      const headers = parseTableCells(line);
+      const rows: string[][] = [];
+      lineIndex += 2;
+      while (
+        lineIndex < lines.length &&
+        lines[lineIndex].trim() &&
+        lines[lineIndex].includes("|")
+      ) {
+        rows.push(parseTableCells(lines[lineIndex]));
+        lineIndex += 1;
+      }
+      lineIndex -= 1;
+      blocks.push({ type: "table", headers, rows });
+      continue;
+    }
+
     if (!line.trim()) {
       flushParagraph();
       flushList();
@@ -925,13 +1083,34 @@ function CitationPills({
   onCitation: (citation: Citation) => void;
 }) {
   if (!citations.length) return null;
+  const groupedCitations = new Map<string, Citation[]>();
+  for (const citation of citations) {
+    const group = groupedCitations.get(citation.document_id) ?? [];
+    group.push(citation);
+    groupedCitations.set(citation.document_id, group);
+  }
   return (
     <div className="citation-pills">
       <span className="citation-label">SOURCES</span>
-      {citations.map((citation) => (
-        <button className="citation-pill" key={citation.chunk_id} onClick={() => onCitation(citation)} title={`${citation.filename}${citation.page_number ? ` · page ${citation.page_number}` : ""}`}>
-          <span>{citation.citation_index}</span>{citation.filename}
-        </button>
+      {[...groupedCitations.entries()].map(([documentId, documentCitations]) => (
+        <div className="citation-source-group" key={documentId}>
+          <span className="citation-source-filename" title={documentCitations[0].filename}>
+            {documentCitations[0].filename}
+          </span>
+          <div className="citation-source-pages">
+            {documentCitations.map((citation) => (
+              <button
+                className="citation-pill"
+                key={citation.chunk_id}
+                onClick={() => onCitation(citation)}
+                title={`${citation.filename}${citation.page_number ? ` — p. ${citation.page_number}` : ""}${citation.section_heading ? ` · ${citation.section_heading}` : ""}`}
+              >
+                <span>[{citation.citation_index}]</span>
+                {citation.page_number ? `p. ${citation.page_number}` : "source"}
+              </button>
+            ))}
+          </div>
+        </div>
       ))}
     </div>
   );

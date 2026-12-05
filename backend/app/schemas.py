@@ -1,7 +1,9 @@
+import re
 from datetime import datetime
+from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 from app.db.models import DocumentStatus, MessageRole, OrganizationRole
 
@@ -220,6 +222,8 @@ class ConversationDetail(ConversationRead):
 
 class ChatMessageCreate(BaseModel):
     content: str = Field(min_length=1, max_length=20000)
+    document_ids: list[UUID] | None = None
+    mode: Literal["chat", "compare"] = "chat"
 
     @field_validator("content")
     @classmethod
@@ -228,6 +232,75 @@ class ChatMessageCreate(BaseModel):
         if not value:
             raise ValueError("Message cannot be blank")
         return value
+
+    @field_validator("document_ids")
+    @classmethod
+    def validate_unique_document_ids(cls, value: list[UUID] | None) -> list[UUID] | None:
+        if value is not None and len(value) != len(set(value)):
+            raise ValueError("Document IDs must be unique")
+        return value
+
+    @model_validator(mode="after")
+    def validate_comparison_documents(self) -> "ChatMessageCreate":
+        if self.mode == "compare" and len(self.document_ids or []) < 2:
+            raise ValueError("Select at least two documents to compare")
+        return self
+
+
+class ExtractionField(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+    type: Literal["string", "number", "date", "boolean"]
+    description: str = Field(min_length=1, max_length=1000)
+
+    @field_validator("name", "description")
+    @classmethod
+    def validate_nonblank_text(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Field names and descriptions cannot be blank")
+        return value
+
+    @field_validator("name")
+    @classmethod
+    def validate_field_name(cls, value: str) -> str:
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", value):
+            raise ValueError("Field names must be valid JSON property identifiers")
+        return value
+
+
+class ExtractionRunRequest(BaseModel):
+    knowledge_base_id: UUID
+    document_ids: list[UUID] = Field(min_length=1, max_length=20)
+    fields: list[ExtractionField] = Field(min_length=1, max_length=30)
+    extraction_mode: Literal["single", "list"] = "single"
+
+    @field_validator("document_ids")
+    @classmethod
+    def validate_unique_documents(cls, value: list[UUID]) -> list[UUID]:
+        if len(value) != len(set(value)):
+            raise ValueError("Document IDs must be unique")
+        return value
+
+    @model_validator(mode="after")
+    def validate_unique_field_names(self) -> "ExtractionRunRequest":
+        names = [field.name for field in self.fields]
+        if len(names) != len(set(names)):
+            raise ValueError("Extraction field names must be unique")
+        return self
+
+
+class ExtractionResultRow(BaseModel):
+    document_id: UUID
+    document_name: str
+    data: dict[str, Any]
+    error: str | None = None
+    extraction_status: Literal["complete", "partial", "empty_extraction", "failed"]
+    fields_populated: str
+
+
+class ExtractionRunResponse(BaseModel):
+    columns: list[ExtractionField]
+    rows: list[ExtractionResultRow]
 
 
 class RecentConversationRead(BaseModel):

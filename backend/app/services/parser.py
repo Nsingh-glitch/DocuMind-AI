@@ -56,6 +56,33 @@ def _pdf_block_text(block: dict) -> tuple[str, list[tuple[str, float, bool]]]:
     return "\n".join(lines), styles
 
 
+def _markdown_table(rows: list[list[str | None]]) -> str:
+    if not rows:
+        return ""
+    width = max((len(row) for row in rows), default=0)
+    if width == 0:
+        return ""
+
+    def format_row(row: list[str | None]) -> str:
+        cells = [(cell or "").strip().replace("\n", " / ").replace("|", r"\|") for cell in row]
+        cells.extend([""] * (width - len(cells)))
+        return "| " + " | ".join(cells) + " |"
+
+    header = format_row(rows[0])
+    separator = "| " + " | ".join("---" for _ in range(width)) + " |"
+    body = [format_row(row) for row in rows[1:]]
+    return "\n".join([header, separator, *body])
+
+
+def _boxes_overlap(first: tuple[float, ...], second: tuple[float, ...]) -> bool:
+    return (
+        first[0] < second[2]
+        and first[2] > second[0]
+        and first[1] < second[3]
+        and first[3] > second[1]
+    )
+
+
 def parse_pdf(content: bytes) -> ParsedDocument:
     try:
         document = fitz.open(stream=content, filetype="pdf")
@@ -74,25 +101,52 @@ def parse_pdf(content: bytes) -> ParsedDocument:
         pages: list[ParsedSection] = []
         found_text = False
         contains_images = False
+        current_heading: str | None = None
         for page_index, page in enumerate(document):
             page_dict = page.get_text("dict")
-            blocks = [
-                _pdf_block_text(block)
-                for block in page_dict.get("blocks", [])
-                if block.get("type") == 0
+            tables = [
+                (tuple(table.bbox), _markdown_table(table.extract()))
+                for table in page.find_tables().tables
             ]
+            blocks = []
+            for block in page_dict.get("blocks", []):
+                if block.get("type") != 0:
+                    continue
+                bbox = tuple(block.get("bbox", ()))
+                if len(bbox) == 4 and any(_boxes_overlap(bbox, table_bbox) for table_bbox, _ in tables):
+                    continue
+                block_text, styles = _pdf_block_text(block)
+                if block_text.strip():
+                    blocks.append((bbox, block_text, styles))
             sizes = [
                 size
-                for _, styles in blocks
+                for _, _, styles in blocks
                 for _, size, _ in styles
                 if size > 0
             ]
             median_size = sorted(sizes)[len(sizes) // 2] if sizes else 0
-            current_heading: str | None = None
-            for block_text, styles in blocks:
-                if not block_text.strip():
-                    continue
+            page_items = [
+                (bbox[1], bbox[0], "text", block_text, styles)
+                for bbox, block_text, styles in blocks
+            ]
+            page_items.extend(
+                (bbox[1], bbox[0], "table", table_text, [])
+                for bbox, table_text in tables
+                if table_text.strip()
+            )
+            page_has_text = False
+            for _, _, item_type, block_text, styles in sorted(page_items):
+                page_has_text = True
                 found_text = True
+                if item_type == "table":
+                    pages.append(
+                        ParsedSection(
+                            text=block_text.strip(),
+                            page_number=page_index + 1,
+                            section_heading=current_heading,
+                        )
+                    )
+                    continue
                 max_size = max((size for _, size, _ in styles), default=0)
                 is_bold = any(bold for _, _, bold in styles)
                 is_heading = bool(styles) and (
@@ -108,7 +162,7 @@ def parse_pdf(content: bytes) -> ParsedDocument:
                         section_heading=current_heading,
                     )
                 )
-            if not found_text and page.get_images(full=True):
+            if not page_has_text and page.get_images(full=True):
                 contains_images = True
 
         if not found_text:
@@ -163,11 +217,9 @@ def parse_docx(content: bytes) -> ParsedDocument:
                     )
                 )
             elif isinstance(block, Table):
-                rows = [
-                    " | ".join(cell.text.strip().replace("\n", " / ") for cell in row.cells)
-                    for row in block.rows
-                ]
-                table_text = "\n".join(row for row in rows if row.strip(" |"))
+                table_text = _markdown_table(
+                    [[cell.text for cell in row.cells] for row in block.rows]
+                )
                 if table_text.strip():
                     sections.append(
                         ParsedSection(

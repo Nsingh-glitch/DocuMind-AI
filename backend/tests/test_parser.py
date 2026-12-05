@@ -24,6 +24,27 @@ def make_pdf() -> bytes:
     return data
 
 
+def make_table_pdf() -> bytes:
+    document = fitz.open()
+    page = document.new_page()
+    page.insert_text((72, 72), "Usage Summary", fontname="hebo", fontsize=18)
+    page.insert_text((72, 108), "Annual values are listed below.", fontsize=11)
+    xs = [72, 230, 380]
+    ys = [135, 165, 195]
+    for y in ys:
+        page.draw_line((xs[0], y), (xs[-1], y))
+    for x in xs:
+        page.draw_line((x, ys[0]), (x, ys[-1]))
+    page.insert_text((80, 155), "Category")
+    page.insert_text((238, 155), "tCO2e")
+    page.insert_text((80, 185), "Category 4")
+    page.insert_text((238, 185), "12.5")
+    page.insert_text((72, 230), "Values are reported in metric tons.")
+    content = document.tobytes()
+    document.close()
+    return content
+
+
 def make_docx() -> bytes:
     document = DocxDocument()
     document.add_heading("Expense Policy", level=1)
@@ -46,6 +67,20 @@ def test_pdf_extraction_preserves_pages_and_headings():
     assert any(section.page_number == 2 for section in parsed.sections)
     assert any(section.section_heading == "Travel Policy" for section in parsed.sections)
     assert any("approved travel costs" in section.text for section in parsed.sections)
+
+
+def test_pdf_table_extraction_preserves_reading_order_without_duplicate_text():
+    parsed = parse_pdf(make_table_pdf())
+    texts = [section.text for section in parsed.sections]
+    table = next(text for text in texts if "| Category | tCO2e |" in text)
+
+    assert texts.index("Annual values are listed below.") < texts.index(table)
+    assert texts.index(table) < texts.index("Values are reported in metric tons.")
+    assert "| --- | --- |" in table
+    assert "| Category 4 | 12.5 |" in table
+    assert sum("Category 4" in text for text in texts) == 1
+    assert next(section for section in parsed.sections if section.text == table).page_number == 1
+    assert next(section for section in parsed.sections if section.text == table).section_heading == "Usage Summary"
 
 
 def test_docx_extraction_preserves_heading_and_table_text():

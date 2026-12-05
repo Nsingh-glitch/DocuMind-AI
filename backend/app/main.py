@@ -2,7 +2,15 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
-from app.api import analytics, auth, chat, documents, knowledge_bases, organizations
+from app.api import (
+    analytics,
+    auth,
+    chat,
+    documents,
+    extraction,
+    knowledge_bases,
+    organizations,
+)
 from app.api.deps import DatabaseSession
 from app.core.config import settings
 
@@ -45,6 +53,11 @@ app.include_router(
     analytics.router,
     prefix="/api/analytics",
     tags=["analytics"],
+)
+app.include_router(
+    extraction.router,
+    prefix="/api/extractions",
+    tags=["structured extraction"],
 )
 
 

@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+import re
 
 import tiktoken
 
@@ -60,18 +61,13 @@ class TokenChunker:
             buffered_tokens = []
             buffered_has_new_tokens = False
 
-        for section in document.sections:
-            text = section.text.strip()
-            if not text:
-                continue
-            metadata = (section.page_number, section.section_heading)
+        def append_text(text: str, metadata: tuple[int | None, str | None]) -> None:
+            nonlocal buffered_tokens, buffered_metadata, buffered_has_new_tokens
             same_metadata = buffered_metadata == metadata
-            if buffered_metadata is not None and metadata != buffered_metadata:
+            if buffered_metadata is not None and not same_metadata:
                 flush()
             buffered_metadata = metadata
-            section_tokens = self.encoding.encode(
-                f"\n{text}" if same_metadata else text
-            )
+            section_tokens = self.encoding.encode(f"\n{text}" if same_metadata else text)
             cursor = 0
             while cursor < len(section_tokens):
                 available = self.chunk_size_tokens - len(buffered_tokens)
@@ -87,6 +83,73 @@ class TokenChunker:
                         else []
                     )
                     buffered_has_new_tokens = False
+
+        def append_table(
+            table_text: str,
+            metadata: tuple[int | None, str | None],
+        ) -> None:
+            lines = [line.strip() for line in table_text.splitlines() if line.strip()]
+            if len(lines) < 2 or not re.fullmatch(r"\|?[\s:|-]+\|?", lines[1]):
+                append_text(table_text, metadata)
+                return
+
+            flush()
+            table_header = lines[:2]
+            row_lines = lines[2:]
+            heading = metadata[1]
+            prefix_lines = ([heading] if heading else []) + table_header
+            prefix_tokens = self.encoding.encode("\n".join(prefix_lines) + "\n")
+            if len(prefix_tokens) >= self.chunk_size_tokens:
+                raise ValueError("The table heading and header must fit within the chunk size")
+
+            table_chunks: list[list[str]] = []
+            current_lines = list(prefix_lines)
+            current_tokens = len(prefix_tokens)
+            for row in row_lines:
+                row_tokens = self.encoding.encode(row + "\n")
+                if current_tokens + len(row_tokens) <= self.chunk_size_tokens:
+                    current_lines.append(row)
+                    current_tokens += len(row_tokens)
+                    continue
+                if len(current_lines) > len(prefix_lines):
+                    table_chunks.append(current_lines)
+                current_lines = list(prefix_lines)
+                current_tokens = len(prefix_tokens)
+                available = self.chunk_size_tokens - current_tokens
+                if len(row_tokens) <= available:
+                    current_lines.append(row)
+                    current_tokens += len(row_tokens)
+                    continue
+                if current_lines != list(prefix_lines):
+                    table_chunks.append(current_lines)
+                row_cursor = 0
+                while row_cursor < len(row_tokens):
+                    row_prefix = prefix_lines
+                    if table_chunks:
+                        row_prefix = ([heading] if heading else []) + table_header
+                    row_prefix_tokens = self.encoding.encode("\n".join(row_prefix) + "\n")
+                    row_capacity = self.chunk_size_tokens - len(row_prefix_tokens)
+                    piece = row_tokens[row_cursor : row_cursor + row_capacity]
+                    table_chunks.append(row_prefix + [self.encoding.decode(piece).rstrip()])
+                    row_cursor += len(piece)
+                current_lines = list(prefix_lines)
+                current_tokens = len(prefix_tokens)
+            if len(current_lines) > len(prefix_lines) or not table_chunks:
+                table_chunks.append(current_lines)
+
+            for table_chunk in table_chunks:
+                emit(self.encoding.encode("\n".join(table_chunk)), metadata)
+
+        for section in document.sections:
+            text = section.text.strip()
+            if not text:
+                continue
+            metadata = (section.page_number, section.section_heading)
+            lines = [line.strip() for line in text.splitlines() if line.strip()]
+            if len(lines) >= 2 and re.fullmatch(r"\|?[\s:|-]+\|?", lines[1]):
+                append_table(text, metadata)
+            else:
+                append_text(text, metadata)
         flush()
         return chunks
 

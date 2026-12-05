@@ -4,6 +4,8 @@ import type {
   ConversationDetail,
   Document,
   DocumentStatusRead,
+  ExtractionField,
+  ExtractionResult,
   KnowledgeBase,
   Organization,
   OrganizationMembership,
@@ -151,6 +153,16 @@ export const api = {
   deleteDocument: (id: string) =>
     request<void>(`/api/documents/${id}`, { method: "DELETE" }),
   dashboard: () => request<AnalyticsDashboard>("/api/analytics/dashboard"),
+  runExtraction: (payload: {
+    knowledge_base_id: string;
+    document_ids: string[];
+    fields: ExtractionField[];
+    extraction_mode: "single" | "list";
+  }) =>
+    request<ExtractionResult>("/api/extractions/run", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
   conversations: (knowledgeBaseId?: string) => {
     const query = knowledgeBaseId
       ? `?knowledge_base_id=${encodeURIComponent(knowledgeBaseId)}`
@@ -177,13 +189,19 @@ export async function* streamMessage(
   conversationId: string,
   content: string,
   signal: AbortSignal,
+  options: { documentIds?: string[]; mode?: "chat" | "compare" } = {},
 ): AsyncGenerator<{ event: string; data: unknown }> {
+  const body = JSON.stringify({
+    content,
+    ...(options.documentIds?.length ? { document_ids: options.documentIds } : {}),
+    ...(options.mode ? { mode: options.mode } : {}),
+  });
   const response = await fetch(
     `${API_BASE_URL}/api/chat/conversations/${conversationId}/messages`,
     {
       method: "POST",
-      headers: requestHeaders({ body: JSON.stringify({ content }) }),
-      body: JSON.stringify({ content }),
+      headers: requestHeaders({ body }),
+      body,
       signal,
     },
   );

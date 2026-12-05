@@ -3,6 +3,7 @@ import {
   ArrowUpRight,
   ChevronDown,
   ChevronLeft,
+  ClipboardList,
   FileStack,
   FolderKanban,
   LayoutDashboard,
@@ -21,6 +22,7 @@ const navItems = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: "/knowledge-bases", label: "Knowledge bases", icon: FolderKanban },
   { to: "/documents", label: "Documents", icon: FileStack },
+  { to: "/extract", label: "Extract", icon: ClipboardList },
   { to: "/chat", label: "AI chat", icon: MessageSquareText },
 ];
 

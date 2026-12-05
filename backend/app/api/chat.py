@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+from collections.abc import Sequence
 from datetime import datetime, timezone
 from uuid import UUID
 
@@ -30,7 +31,7 @@ from app.schemas import (
 )
 from app.services.embeddings import EmbeddingBatch, EmbeddingClient
 from app.services.rag import GeminiRAG
-from app.services.retrieval import retrieve_chunks
+from app.services.retrieval import retrieve_chunks_for_queries
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -267,11 +268,11 @@ def _sse(event: str, data: dict) -> str:
     return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
 
-def _embed_query(text: str) -> EmbeddingBatch:
+def _embed_query(texts: Sequence[str]) -> EmbeddingBatch:
     embedding_client = EmbeddingClient()
     try:
         return embedding_client.embed_texts(
-            [text],
+            list(texts),
             task_type="RETRIEVAL_QUERY",
         )
     finally:
@@ -295,6 +296,25 @@ async def send_message(
         user.id,
         db,
     )
+    selected_document_ids = payload.document_ids or []
+    if selected_document_ids:
+        matching_document_ids = set(
+            (
+                await db.scalars(
+                    select(Document.id).where(
+                        Document.id.in_(selected_document_ids),
+                        Document.organization_id == membership.organization_id,
+                        Document.knowledge_base_id == conversation.knowledge_base_id,
+                    )
+                )
+            ).all()
+        )
+        if matching_document_ids != set(selected_document_ids):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Every selected document must belong to this conversation's knowledge base.",
+            )
+    comparison_mode = payload.mode == "compare" or len(selected_document_ids) >= 2
     previous_messages = await db.scalars(
         select(Message)
         .where(
@@ -328,20 +348,30 @@ async def send_message(
         try:
             rag = GeminiRAG()
             standalone_query = await rag.contextualize_query(payload.content, history)
-            query_embeddings = await asyncio.to_thread(_embed_query, standalone_query)
+            retrieval_queries = await rag.decompose_query(
+                standalone_query,
+                comparison=comparison_mode,
+            )
+            query_embeddings = await asyncio.to_thread(_embed_query, retrieval_queries)
             embedding_usage = {
                 "tokens": query_embeddings.total_tokens,
                 "characters": query_embeddings.total_characters,
             }
-            chunks = await retrieve_chunks(
+            chunks = await retrieve_chunks_for_queries(
                 session=db,
                 organization_id=membership.organization_id,
                 knowledge_base_id=conversation.knowledge_base_id,
-                query=standalone_query,
-                query_embedding=query_embeddings.vectors[0],
+                queries=retrieval_queries,
+                query_embeddings=query_embeddings.vectors,
                 mode="hybrid",
+                document_ids=selected_document_ids or None,
+                per_document_limit=4,
             )
-            async for rag_event in rag.stream_grounded_answer(payload.content, chunks):
+            async for rag_event in rag.stream_grounded_answer(
+                payload.content,
+                chunks,
+                comparison=comparison_mode,
+            ):
                 if rag_event.event == "token":
                     text = str(rag_event.data["text"])
                     answer_parts.append(text)

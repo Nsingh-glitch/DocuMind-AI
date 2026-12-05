@@ -62,3 +62,38 @@ def test_chunker_keeps_paragraph_boundaries():
 
     assert len(chunks) == 1
     assert "First paragraph.\nSecond paragraph." == chunks[0].content
+
+
+def test_chunker_keeps_small_markdown_table_intact():
+    table = "| Course | Code |\n| --- | --- |\n| Biology | BIO-101 |"
+    document = ParsedDocument(
+        sections=(ParsedSection(table, page_number=2, section_heading="Catalog"),),
+        page_count=2,
+    )
+
+    chunks = TokenChunker(chunk_size_tokens=100, chunk_overlap_tokens=10).chunk(document)
+
+    assert len(chunks) == 1
+    assert chunks[0].content.endswith(table)
+    assert chunks[0].page_number == 2
+    assert chunks[0].section_heading == "Catalog"
+
+
+def test_chunker_repeats_table_header_and_heading_on_continuation_chunks():
+    rows = "\n".join(f"| Course {index} | BIO-{index:03d} |" for index in range(24))
+    table = f"| Course | Code |\n| --- | --- |\n{rows}"
+    document = ParsedDocument(
+        sections=(ParsedSection(table, page_number=5, section_heading="Course Catalog"),),
+        page_count=5,
+    )
+    chunker = TokenChunker(chunk_size_tokens=80, chunk_overlap_tokens=10)
+
+    chunks = chunker.chunk(document)
+
+    assert len(chunks) > 1
+    encoding = tiktoken.get_encoding("cl100k_base")
+    for chunk in chunks:
+        assert len(encoding.encode(chunk.content)) <= 80
+        assert chunk.content.startswith("Course Catalog\n| Course | Code |\n| --- | --- |")
+        assert chunk.page_number == 5
+        assert chunk.section_heading == "Course Catalog"
