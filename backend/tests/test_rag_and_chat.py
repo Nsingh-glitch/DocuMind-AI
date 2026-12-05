@@ -185,6 +185,41 @@ def test_rag_returns_explicit_insufficient_evidence_without_calling_gemini():
     assert models.calls == []
 
 
+def test_conversation_title_from_prompt_truncates_at_a_word_boundary():
+    assert chat_api._conversation_title_from_prompt(
+        "Alpha beta gamma delta",
+        max_length=15,
+    ) == "Alpha beta…"
+
+
+def test_listing_conversations_backfills_titles_from_first_user_message():
+    organization_id = uuid4()
+    user_id = uuid4()
+    conversation = SimpleNamespace(
+        id=uuid4(),
+        organization_id=organization_id,
+        user_id=user_id,
+        title="New conversation",
+    )
+    first_prompt = "How does the annual leave policy work?"
+    db = FakeAsyncSession(conversation, [conversation], [(conversation.id, first_prompt)])
+
+    conversations = asyncio.run(
+        chat_api.list_conversations(
+            db,
+            SimpleNamespace(id=user_id),
+            SimpleNamespace(organization_id=organization_id),
+        )
+    )
+
+    assert conversations[0].title == first_prompt
+    assert db.commits == 1
+    statement = db.statements[0]
+    assert "messages.organization_id" in str(statement)
+    assert "messages.conversation_id" in str(statement)
+    assert organization_id in statement.compile().params.values()
+
+
 class FakeResult:
     def __init__(self, values=()):
         self.values = list(values)
@@ -243,7 +278,7 @@ def test_chat_sse_stream_persists_messages_citations_and_usage(monkeypatch):
         organization_id=organization_id,
         knowledge_base_id=uuid4(),
         user_id=user_id,
-        title="Travel policy",
+        title="New conversation",
     )
     db = FakeAsyncSession(conversation)
     models = FakeRAGModels(["Employees can claim approved costs [1]."])
@@ -294,6 +329,13 @@ def test_chat_sse_stream_persists_messages_citations_and_usage(monkeypatch):
     assert "event: done" in sse
     assert "event: error" not in sse
     assert db.commits == 2
+    assert conversation.title == "What can I claim?"
+    user_message = next(
+        instance
+        for instance in db.added
+        if isinstance(instance, Message) and instance.role == MessageRole.USER
+    )
+    assert str(user_message.id) in sse
     assert sum(isinstance(instance, Citation) for instance in db.added) == 1
     assistant_messages = [
         instance

@@ -13,7 +13,6 @@ import {
   Sun,
 } from "lucide-react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../auth/AuthContext";
 import { Logo } from "./Logo";
 import { initials } from "../lib/format";
@@ -30,8 +29,7 @@ export function AppShell() {
   const [lightMode, setLightMode] = useState(
     () => localStorage.getItem("documind.theme") === "light",
   );
-  const { user, workspaces, organization, setActiveOrganization, logout } = useAuth();
-  const queryClient = useQueryClient();
+  const { user, organization, logout } = useAuth();
   const navigate = useNavigate();
 
   const toggleTheme = () => {
@@ -112,23 +110,6 @@ export function AppShell() {
             <span>{organization?.name ?? "Loading workspace"}</span>
           </div>
           <div className="topbar-actions">
-            <div className="workspace-picker-wrap">
-              <select
-                className="workspace-picker"
-                aria-label="Active workspace"
-                value={organization?.id ?? ""}
-                onChange={(event) => {
-                  setActiveOrganization(event.target.value);
-                  queryClient.clear();
-                }}
-              >
-                {workspaces.map(({ organization: workspace }) => (
-                  <option key={workspace.id} value={workspace.id}>{workspace.name}</option>
-                ))}
-              </select>
-              <ChevronDown size={14} className="select-chevron" />
-            </div>
-            <span className="topbar-divider" />
             <button
               className="icon-button theme-toggle"
               onClick={toggleTheme}

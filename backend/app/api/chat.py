@@ -36,6 +36,54 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
+def _conversation_title_from_prompt(prompt: str, max_length: int = 60) -> str:
+    normalized = " ".join(prompt.split())
+    if len(normalized) <= max_length:
+        return normalized
+    prefix = normalized[: max_length - 1]
+    boundary = prefix.rfind(" ")
+    if boundary > 0:
+        prefix = prefix[:boundary]
+    return f"{prefix.rstrip()}…"
+
+
+def _needs_auto_title(conversation: Conversation) -> bool:
+    return conversation.title.strip().casefold() in {"", "new conversation"}
+
+
+async def _auto_title_conversations(
+    conversations: list[Conversation],
+    organization_id: UUID,
+    db: DatabaseSession,
+) -> None:
+    untitled = [conversation for conversation in conversations if _needs_auto_title(conversation)]
+    if not untitled:
+        return
+
+    conversation_ids = [conversation.id for conversation in untitled]
+    rows = await db.execute(
+        select(Message.conversation_id, Message.content)
+        .where(
+            Message.organization_id == organization_id,
+            Message.conversation_id.in_(conversation_ids),
+            Message.role == MessageRole.USER,
+        )
+        .order_by(Message.created_at.asc(), Message.id.asc())
+    )
+    first_prompts: dict[UUID, str] = {}
+    for conversation_id, content in rows.all():
+        first_prompts.setdefault(conversation_id, content)
+
+    changed = False
+    for conversation in untitled:
+        prompt = first_prompts.get(conversation.id)
+        if prompt and prompt.strip():
+            conversation.title = _conversation_title_from_prompt(prompt)
+            changed = True
+    if changed:
+        await db.commit()
+
+
 async def _get_conversation(
     conversation_id: UUID,
     organization_id: UUID,
@@ -100,7 +148,9 @@ async def list_conversations(
     if knowledge_base_id is not None:
         statement = statement.where(Conversation.knowledge_base_id == knowledge_base_id)
     result = await db.scalars(statement.order_by(Conversation.updated_at.desc()).limit(100))
-    return list(result.all())
+    conversations = list(result.all())
+    await _auto_title_conversations(conversations, membership.organization_id, db)
+    return conversations
 
 
 @router.get("/conversations/{conversation_id}", response_model=ConversationDetail)
@@ -122,9 +172,17 @@ async def get_conversation(
             Message.conversation_id == conversation.id,
             Message.organization_id == membership.organization_id,
         )
-        .order_by(Message.created_at.asc())
+        .order_by(Message.created_at.asc(), Message.id.asc())
     )
     message_rows = list(messages.all())
+    if _needs_auto_title(conversation):
+        first_user_message = next(
+            (message for message in message_rows if message.role == MessageRole.USER),
+            None,
+        )
+        if first_user_message and first_user_message.content.strip():
+            conversation.title = _conversation_title_from_prompt(first_user_message.content)
+            await db.commit()
     citations_by_message: dict[UUID, list[CitationRead]] = {
         message.id: [] for message in message_rows
     }
@@ -253,6 +311,10 @@ async def send_message(
         role=MessageRole.USER,
         content=payload.content,
     )
+    if not history and _needs_auto_title(conversation):
+        conversation.title = _conversation_title_from_prompt(payload.content)
+    elif history and _needs_auto_title(conversation):
+        await _auto_title_conversations([conversation], membership.organization_id, db)
     db.add(user_message)
     await db.commit()
     await db.refresh(user_message)
@@ -336,6 +398,7 @@ async def send_message(
                 "done",
                 {
                     "message_id": str(assistant_message.id),
+                    "user_message_id": str(user_message.id),
                     "usage": usage,
                     "embedding_usage": embedding_usage,
                 },
@@ -348,7 +411,10 @@ async def send_message(
             )
             yield _sse(
                 "error",
-                {"detail": "The answer could not be completed. Please retry the question."},
+                {
+                    "detail": "The answer could not be completed. Please retry the question.",
+                    "user_message_id": str(user_message.id),
+                },
             )
         finally:
             if rag is not None:
