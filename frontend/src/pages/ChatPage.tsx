@@ -58,7 +58,9 @@ export function ChatPage() {
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialConversation = searchParams.get("conversation");
-  const [knowledgeBaseId, setKnowledgeBaseId] = useState("");
+  const [knowledgeBaseId, setKnowledgeBaseId] = useState(
+    () => searchParams.get("knowledge_base_id") ?? "",
+  );
   const [conversationId, setConversationId] = useState(initialConversation ?? "");
   const [draft, setDraft] = useState("");
   const [liveAnswer, setLiveAnswer] = useState("");
@@ -89,6 +91,7 @@ export function ChatPage() {
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
   const messageRenderKeysRef = useRef(new Map<string, string>());
   const autoTitleRequestsRef = useRef(new Set<string>());
+  const faqPromptSentRef = useRef("");
   const toastTimerRef = useRef<number | null>(null);
   const autoScrollRef = useRef(true);
 
@@ -178,6 +181,16 @@ export function ChatPage() {
     const urlConversation = searchParams.get("conversation") ?? "";
     if (urlConversation !== conversationId) setConversationId(urlConversation);
   }, [searchParams, conversationId]);
+
+  useEffect(() => {
+    const urlKnowledgeBase = searchParams.get("knowledge_base_id");
+    if (urlKnowledgeBase && urlKnowledgeBase !== knowledgeBaseId) {
+      setKnowledgeBaseId(urlKnowledgeBase);
+      setConversationId("");
+      setSelectedCitation(null);
+      setSourcePanelOpen(false);
+    }
+  }, [searchParams, knowledgeBaseId]);
 
   useEffect(() => {
     if (conversation.data && conversation.data.knowledge_base_id !== activeKnowledgeBaseId) {
@@ -373,9 +386,9 @@ export function ChatPage() {
     abortRef.current?.abort();
   };
 
-  const send = async (event: FormEvent) => {
-    event.preventDefault();
-    const content = draft.trim();
+  const send = async (event?: FormEvent, promptOverride?: string) => {
+    event?.preventDefault();
+    const content = (promptOverride ?? draft).trim();
     if (!content || streaming || !activeKnowledgeBaseId) return;
     if (conversationId && (!conversation.data || conversation.isLoading)) return;
 
@@ -534,6 +547,34 @@ export function ChatPage() {
       void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     }
   };
+
+  useEffect(() => {
+    const question = searchParams.get("question");
+    const requestedKnowledgeBase = searchParams.get("knowledge_base_id");
+    if (!question || !requestedKnowledgeBase) {
+      faqPromptSentRef.current = "";
+      return;
+    }
+    if (
+      activeKnowledgeBaseId !== requestedKnowledgeBase
+      || streaming
+      || createConversation.isPending
+      || (Boolean(conversationId) && conversation.isLoading)
+    ) return;
+
+    const requestKey = `${requestedKnowledgeBase}\u0000${question}`;
+    if (faqPromptSentRef.current === requestKey) return;
+    faqPromptSentRef.current = requestKey;
+    setDraft(question);
+    void send(undefined, question);
+  }, [
+    activeKnowledgeBaseId,
+    conversation.isLoading,
+    conversationId,
+    createConversation.isPending,
+    searchParams,
+    streaming,
+  ]);
 
   const copyAnswer = async (messageId: string, text: string) => {
     try {

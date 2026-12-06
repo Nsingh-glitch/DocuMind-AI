@@ -11,6 +11,7 @@ import {
   MessageSquareText,
   Moon,
   PanelLeftClose,
+  Plug,
   Sun,
 } from "lucide-react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
@@ -24,6 +25,7 @@ const navItems = [
   { to: "/documents", label: "Documents", icon: FileStack },
   { to: "/extract", label: "Extract", icon: ClipboardList },
   { to: "/chat", label: "AI chat", icon: MessageSquareText },
+  { to: "/integrations", label: "Integrations", icon: Plug },
 ];
 
 export function AppShell() {

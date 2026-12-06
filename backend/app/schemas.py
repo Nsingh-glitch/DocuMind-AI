@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr, field_validator, model_validator
 
 from app.db.models import DocumentStatus, MessageRole, OrganizationRole
 
@@ -124,6 +124,34 @@ class KnowledgeBaseRead(BaseModel):
     updated_at: datetime
 
 
+class InsightTopic(BaseModel):
+    title: str = Field(min_length=1, max_length=160)
+    description: str = Field(min_length=1, max_length=1000)
+    document_count: int = Field(ge=1)
+    sample_documents: list[str] = Field(min_length=1, max_length=10)
+
+
+class InsightFAQ(BaseModel):
+    question: str = Field(min_length=1, max_length=500)
+    answer: str = Field(min_length=1, max_length=2000)
+    source_documents: list[str] = Field(min_length=1, max_length=10)
+
+
+class KnowledgeBaseInsightsContent(BaseModel):
+    summary: str = Field(min_length=1, max_length=5000)
+    topics: list[InsightTopic] = Field(min_length=4, max_length=6)
+    faqs: list[InsightFAQ] = Field(min_length=5, max_length=6)
+    document_count_snapshot: int
+    latest_document_updated_at_snapshot: datetime | None
+    generated_at: datetime
+
+
+class KnowledgeBaseInsightsResponse(BaseModel):
+    insights: KnowledgeBaseInsightsContent | None
+    is_stale: bool
+    completed_document_count: int
+
+
 class DocumentRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -140,8 +168,136 @@ class DocumentRead(BaseModel):
     chunk_count: int
     error_code: str | None
     error_message: str | None
+    external_provider: str | None = None
+    external_resource_id: str | None = None
+    external_url: str | None = None
+    external_last_modified: datetime | None = None
+    version_number: int = 1
+    is_latest_version: bool = True
     created_at: datetime
     updated_at: datetime
+
+
+class ExternalProviderStatus(BaseModel):
+    provider: Literal["notion", "google_drive"]
+    connection_id: UUID | None
+    oauth_enabled: bool
+    picker_enabled: bool = False
+    status: Literal["connected", "disconnected", "error"]
+    account_label: str | None
+    last_synced_at: datetime | None
+
+
+class IntegrationsRead(BaseModel):
+    providers: list[ExternalProviderStatus]
+
+
+class NotionConnectTokenRequest(BaseModel):
+    token: SecretStr = Field(min_length=1, max_length=4096)
+
+
+class ExternalConnectionRead(BaseModel):
+    id: UUID
+    provider: Literal["notion", "google_drive"]
+    status: Literal["connected", "disconnected", "error"]
+    account_label: str | None
+    last_synced_at: datetime | None
+
+
+class NotionOAuthStartRead(BaseModel):
+    authorization_url: str
+
+
+class NotionPageRead(BaseModel):
+    id: str
+    title: str
+    url: str
+    last_edited_time: datetime
+    is_imported: bool = False
+    needs_sync: bool = False
+    document_id: UUID | None = None
+    version_number: int | None = None
+    status: DocumentStatus | None = None
+
+
+class NotionPagesRead(BaseModel):
+    pages: list[NotionPageRead]
+    next_cursor: str | None
+
+
+class NotionSyncRequest(BaseModel):
+    knowledge_base_id: UUID
+    page_ids: list[str] = Field(min_length=1, max_length=100)
+
+    @field_validator("page_ids")
+    @classmethod
+    def normalize_page_ids(cls, value: list[str]) -> list[str]:
+        from uuid import UUID as UUIDType
+
+        try:
+            normalized = [str(UUIDType(page_id)) for page_id in value]
+        except ValueError as error:
+            raise ValueError("Notion page IDs must be UUIDs") from error
+        if len(normalized) != len(set(normalized)):
+            raise ValueError("Notion page IDs must be unique")
+        return normalized
+
+
+class NotionSyncItem(BaseModel):
+    page_id: str
+    title: str
+    document_id: UUID | None = None
+    version_number: int | None = None
+    reason: str | None = None
+
+
+class NotionSyncResponse(BaseModel):
+    synced: list[NotionSyncItem]
+    skipped: list[NotionSyncItem]
+    failed: list[NotionSyncItem]
+
+
+class GoogleDriveOAuthStartRead(BaseModel):
+    authorization_url: str
+
+
+class GoogleDrivePickerTokenRead(BaseModel):
+    access_token: str
+    developer_key: str
+    app_id: str
+
+
+class GoogleDriveSyncRequest(BaseModel):
+    knowledge_base_id: UUID
+    file_ids: list[str] = Field(min_length=1, max_length=100)
+
+    @field_validator("file_ids")
+    @classmethod
+    def validate_file_ids(cls, value: list[str]) -> list[str]:
+        normalized = [file_id.strip() for file_id in value]
+        if any(not file_id or len(file_id) > 1024 for file_id in normalized):
+            raise ValueError("Google Drive file IDs must be non-empty and at most 1024 characters")
+        if len(normalized) != len(set(normalized)):
+            raise ValueError("Google Drive file IDs must be unique")
+        return normalized
+
+
+class GoogleDriveResyncRequest(BaseModel):
+    knowledge_base_id: UUID
+
+
+class GoogleDriveSyncItem(BaseModel):
+    file_id: str
+    title: str
+    document_id: UUID | None = None
+    version_number: int | None = None
+    reason: str | None = None
+
+
+class GoogleDriveSyncResponse(BaseModel):
+    synced: list[GoogleDriveSyncItem]
+    skipped: list[GoogleDriveSyncItem]
+    failed: list[GoogleDriveSyncItem]
 
 
 class DocumentStatusRead(BaseModel):

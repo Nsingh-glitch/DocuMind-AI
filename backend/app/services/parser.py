@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from enum import StrEnum
 from io import BytesIO
+import re
 
 import pymupdf as fitz
 from docx import Document as DocxDocument
@@ -14,6 +15,7 @@ class DocumentParseErrorCode(StrEnum):
     EMPTY_DOCUMENT = "EMPTY_DOCUMENT"
     SCANNED_OR_EMPTY_PDF = "SCANNED_OR_EMPTY_PDF"
     CORRUPTED_DOCX = "CORRUPTED_DOCX"
+    CORRUPTED_MARKDOWN = "CORRUPTED_MARKDOWN"
 
 
 class DocumentParseError(Exception):
@@ -243,10 +245,91 @@ def parse_docx(content: bytes) -> ParsedDocument:
         ) from exc
 
 
+def parse_markdown(content: bytes) -> ParsedDocument:
+    try:
+        markdown = content.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise DocumentParseError(
+            DocumentParseErrorCode.CORRUPTED_MARKDOWN,
+            "The text document is not valid UTF-8",
+        ) from exc
+    if not markdown.strip():
+        raise DocumentParseError(
+            DocumentParseErrorCode.EMPTY_DOCUMENT,
+            "The text document contains no extractable text",
+        )
+
+    lines = markdown.splitlines()
+    sections: list[ParsedSection] = []
+    current_heading: str | None = None
+    paragraph: list[str] = []
+
+    def flush_paragraph() -> None:
+        if paragraph:
+            text = "\n".join(paragraph).strip()
+            if text:
+                sections.append(
+                    ParsedSection(
+                        text=text,
+                        page_number=None,
+                        section_heading=current_heading,
+                    )
+                )
+            paragraph.clear()
+
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        heading_match = re.match(r"^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$", line)
+        if heading_match:
+            flush_paragraph()
+            current_heading = heading_match.group(1).strip()
+            sections.append(
+                ParsedSection(
+                    text=line.strip(),
+                    page_number=None,
+                    section_heading=current_heading,
+                )
+            )
+            index += 1
+            continue
+
+        if (
+            "|" in line
+            and index + 1 < len(lines)
+            and re.fullmatch(r"\s*\|?[\s:|-]+\|?\s*", lines[index + 1])
+        ):
+            flush_paragraph()
+            table_lines = [line, lines[index + 1]]
+            index += 2
+            while index < len(lines) and "|" in lines[index]:
+                table_lines.append(lines[index])
+                index += 1
+            sections.append(
+                ParsedSection(
+                    text="\n".join(table_lines),
+                    page_number=None,
+                    section_heading=current_heading,
+                )
+            )
+            continue
+
+        if not line.strip():
+            flush_paragraph()
+        else:
+            paragraph.append(line)
+        index += 1
+
+    flush_paragraph()
+    return ParsedDocument(tuple(sections), page_count=None)
+
+
 def parse_document(content: bytes, filename: str) -> ParsedDocument:
     extension = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
     if extension == "pdf":
         return parse_pdf(content)
     if extension == "docx":
         return parse_docx(content)
-    raise ValueError("Only PDF and DOCX documents are supported")
+    if extension in {"md", "txt", "markdown"}:
+        return parse_markdown(content)
+    raise ValueError("Only PDF, DOCX, TXT, and Markdown documents are supported")

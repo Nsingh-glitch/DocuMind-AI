@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import re
 from collections.abc import Sequence
@@ -29,6 +30,7 @@ router = APIRouter()
 _PAGE_WINDOW_SIZE = 5
 _PAGE_WINDOW_OVERLAP = 1
 _CHUNK_WINDOW_OVERLAP = 3
+_WINDOW_INTERVAL_SECONDS = 2.0
 ExtractionStatus = Literal["complete", "partial", "empty_extraction", "failed"]
 
 
@@ -237,7 +239,9 @@ async def run_extraction(
             single_records: list[dict[str, Any]] = []
             list_records: list[dict[str, Any]] = []
 
-            for chunks in windows:
+            for window_index, chunks in enumerate(windows):
+                if window_index:
+                    await asyncio.sleep(_WINDOW_INTERVAL_SECONDS)
                 try:
                     extracted = await extraction_service.extract_document(
                         document.filename,
@@ -251,11 +255,19 @@ async def run_extraction(
                     else:
                         single_records.append(extracted)
                 except ExtractionDocumentError as cause:
+                    logger.warning(
+                        "Extraction window %s failed for document %s: %s",
+                        window_index + 1,
+                        document_id,
+                        cause,
+                    )
                     window_errors.append(str(cause))
                 except errors.ClientError as cause:
                     logger.exception(
-                        "Gemini rejected extraction for document %s",
+                        "Gemini rejected extraction window %s for document %s: %s",
+                        window_index + 1,
                         document_id,
+                        cause,
                     )
                     if cause.code == 400:
                         window_errors.append(
@@ -271,10 +283,12 @@ async def run_extraction(
                     httpx.TransportError,
                     ConnectionError,
                     TimeoutError,
-                ):
+                ) as cause:
                     logger.exception(
-                        "Structured extraction failed for document %s",
+                        "Structured extraction window %s failed for document %s: %s",
+                        window_index + 1,
                         document_id,
+                        cause,
                     )
                     window_errors.append(
                         "Gemini could not process this document window. Please retry."

@@ -7,6 +7,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any, Literal, Protocol, Sequence
 
+import httpx
 from google import genai
 from google.genai import errors, types
 from pydantic import ConfigDict, Field, ValidationError, create_model
@@ -333,12 +334,21 @@ class StructuredExtractionService:
                     ) from error
                 return _normalize_extracted_records(parsed, fields, extraction_mode)
             except errors.ClientError as error:
-                if error.code != 429 or attempt == _RATE_LIMIT_ATTEMPTS - 1:
+                if error.code not in {408, 429} or attempt == _RATE_LIMIT_ATTEMPTS - 1:
                     if error.code == 429:
                         raise ExtractionDocumentError(
                             "Gemini is still rate limited. Please retry this extraction shortly."
                         ) from error
                     raise
-                await asyncio.sleep(_retry_delay_seconds(error) + 2.0)
+                delay = _retry_delay_seconds(error) + 2.0 if error.code == 429 else 2.0
+                await asyncio.sleep(delay)
+            except errors.ServerError:
+                if attempt == _RATE_LIMIT_ATTEMPTS - 1:
+                    raise
+                await asyncio.sleep(min(2.0 + attempt, 3.0))
+            except (httpx.TransportError, ConnectionError, TimeoutError):
+                if attempt == _RATE_LIMIT_ATTEMPTS - 1:
+                    raise
+                await asyncio.sleep(min(2.0 + attempt, 3.0))
 
         raise ExtractionDocumentError("The extraction request did not return a result.")

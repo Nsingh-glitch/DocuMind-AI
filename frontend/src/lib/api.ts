@@ -6,7 +6,16 @@ import type {
   DocumentStatusRead,
   ExtractionField,
   ExtractionResult,
+  GoogleDriveOAuthStart,
+  GoogleDrivePickerToken,
+  GoogleDriveSyncResponse,
   KnowledgeBase,
+  KnowledgeBaseInsightsResponse,
+  IntegrationsResponse,
+  NotionConnection,
+  NotionOAuthStart,
+  NotionPagesResponse,
+  NotionSyncResponse,
   Organization,
   OrganizationMembership,
   User,
@@ -99,6 +108,57 @@ export const api = {
     }),
   deleteKnowledgeBase: (id: string) =>
     request<void>(`/api/knowledge-bases/${id}`, { method: "DELETE" }),
+  knowledgeBaseInsights: (id: string) =>
+    request<KnowledgeBaseInsightsResponse>(`/api/knowledge-bases/${id}/insights`),
+  generateKnowledgeBaseInsights: (id: string) =>
+    request<KnowledgeBaseInsightsResponse>(
+      `/api/knowledge-bases/${id}/insights/generate`,
+      { method: "POST" },
+    ),
+  integrations: () => request<IntegrationsResponse>("/api/integrations"),
+  startNotionOAuth: () =>
+    request<NotionOAuthStart>("/api/integrations/notion/oauth/start"),
+  startGoogleDriveOAuth: () =>
+    request<GoogleDriveOAuthStart>("/api/integrations/google-drive/oauth/start"),
+  googleDrivePickerToken: () =>
+    request<GoogleDrivePickerToken>("/api/integrations/google-drive/picker-token"),
+  syncGoogleDriveFiles: (payload: {
+    knowledge_base_id: string;
+    file_ids: string[];
+  }) =>
+    request<GoogleDriveSyncResponse>("/api/integrations/google-drive/sync", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  resyncGoogleDriveFiles: (knowledge_base_id: string) =>
+    request<GoogleDriveSyncResponse>("/api/integrations/google-drive/resync", {
+      method: "POST",
+      body: JSON.stringify({ knowledge_base_id }),
+    }),
+  connectNotionToken: (token: string) =>
+    request<NotionConnection>("/api/integrations/notion/connect-token", {
+      method: "POST",
+      body: JSON.stringify({ token }),
+    }),
+  disconnectIntegration: (id: string) =>
+    request<void>(`/api/integrations/${id}`, { method: "DELETE" }),
+  notionPages: (options: {
+    query?: string;
+    startCursor?: string | null;
+    knowledgeBaseId?: string;
+  }) => {
+    const params = new URLSearchParams();
+    if (options.query) params.set("query", options.query);
+    if (options.startCursor) params.set("start_cursor", options.startCursor);
+    if (options.knowledgeBaseId) params.set("knowledge_base_id", options.knowledgeBaseId);
+    const suffix = params.size ? `?${params.toString()}` : "";
+    return request<NotionPagesResponse>(`/api/integrations/notion/pages${suffix}`);
+  },
+  syncNotionPages: (payload: { knowledge_base_id: string; page_ids: string[] }) =>
+    request<NotionSyncResponse>("/api/integrations/notion/sync", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
   documents: (knowledgeBaseId?: string) => {
     const query = knowledgeBaseId
       ? `?knowledge_base_id=${encodeURIComponent(knowledgeBaseId)}`

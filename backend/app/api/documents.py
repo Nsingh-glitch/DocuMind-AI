@@ -146,6 +146,8 @@ async def upload_documents(
                 size_bytes=size_bytes,
                 checksum_sha256=checksum,
                 status=DocumentStatus.UPLOADED,
+                version_number=1,
+                is_latest_version=True,
             )
             db.add(document)
             created.append(document)

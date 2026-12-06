@@ -50,6 +50,44 @@ class ObjectStorage:
         )
         return object_key
 
+    async def upload_bytes(
+        self,
+        organization_id: UUID,
+        knowledge_base_id: UUID,
+        document_id: UUID,
+        filename: str,
+        content: bytes,
+        content_type: str = "text/markdown; charset=utf-8",
+    ) -> str:
+        object_key = (
+            f"organizations/{organization_id}/knowledge-bases/{knowledge_base_id}"
+            f"/documents/{document_id}"
+        )
+        await asyncio.to_thread(
+            self._upload_bytes,
+            content,
+            object_key,
+            content_type,
+            filename,
+        )
+        return object_key
+
+    def _upload_bytes(
+        self,
+        content: bytes,
+        object_key: str,
+        content_type: str,
+        filename: str,
+    ) -> None:
+        self.ensure_bucket()
+        self.client.put_object(
+            Bucket=settings.s3_bucket_name,
+            Key=object_key,
+            Body=content,
+            ContentType=content_type,
+            Metadata={"original-filename": filename},
+        )
+
     def _upload_file(
         self,
         file_obj: BinaryIO,

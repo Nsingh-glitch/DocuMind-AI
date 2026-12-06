@@ -7,6 +7,7 @@ import { ChatPage } from "./pages/ChatPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { DocumentsPage } from "./pages/DocumentsPage";
 import { ExtractPage } from "./pages/ExtractPage";
+import { IntegrationsPage } from "./pages/IntegrationsPage";
 import { KnowledgeBasesPage } from "./pages/KnowledgeBasesPage";
 
 export function App() {
@@ -22,6 +23,7 @@ export function App() {
             <Route path="/knowledge-bases" element={<KnowledgeBasesPage />} />
             <Route path="/documents" element={<DocumentsPage />} />
             <Route path="/extract" element={<ExtractPage />} />
+            <Route path="/integrations" element={<IntegrationsPage />} />
             <Route path="/chat" element={<ChatPage />} />
           </Route>
         </Route>

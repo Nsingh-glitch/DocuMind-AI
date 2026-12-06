@@ -19,8 +19,9 @@ from sqlalchemy import (
     UniqueConstraint,
     Uuid,
     func,
+    text,
 )
-from sqlalchemy.dialects.postgresql import TSVECTOR
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -123,6 +124,86 @@ class KnowledgeBase(TimestampMixin, Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
 
+class KnowledgeBaseInsight(Base):
+    __tablename__ = "kb_insights"
+    __table_args__ = (
+        UniqueConstraint(
+            "knowledge_base_id",
+            name="uq_kb_insights_knowledge_base_id",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    knowledge_base_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid,
+        ForeignKey("knowledge_bases.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid,
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    summary: Mapped[str] = mapped_column(Text, nullable=False)
+    topics: Mapped[list[dict]] = mapped_column(JSONB, nullable=False)
+    faqs: Mapped[list[dict]] = mapped_column(JSONB, nullable=False)
+    document_count_snapshot: Mapped[int] = mapped_column(Integer, nullable=False)
+    latest_document_updated_at_snapshot: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
+    generated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+
+
+class ExternalConnection(TimestampMixin, Base):
+    __tablename__ = "external_connections"
+    __table_args__ = (
+        CheckConstraint(
+            "provider IN ('notion', 'google_drive')",
+            name="ck_external_connection_provider",
+        ),
+        CheckConstraint(
+            "status IN ('connected', 'disconnected', 'error')",
+            name="ck_external_connection_status",
+        ),
+        UniqueConstraint(
+            "organization_id",
+            "provider",
+            name="uq_external_connection_org_provider",
+        ),
+        Index("ix_external_connections_organization_id", "organization_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid,
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    created_by_user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid,
+        ForeignKey("users.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    provider: Mapped[str] = mapped_column(String(32), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    account_label: Mapped[str | None] = mapped_column(String(255))
+    encrypted_access_token: Mapped[str | None] = mapped_column(Text)
+    encrypted_refresh_token: Mapped[str | None] = mapped_column(Text)
+    token_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    provider_metadata: Mapped[dict] = mapped_column(
+        JSONB,
+        default=dict,
+        server_default=text("'{}'::jsonb"),
+        nullable=False,
+    )
+    last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class Document(TimestampMixin, Base):
     __tablename__ = "documents"
     __table_args__ = (
@@ -141,6 +222,35 @@ class Document(TimestampMixin, Base):
             "knowledge_base_id",
             "checksum_sha256",
             unique=True,
+            postgresql_where=text("external_provider IS NULL"),
+        ),
+        Index(
+            "ix_documents_external_source",
+            "organization_id",
+            "knowledge_base_id",
+            "external_provider",
+            "external_resource_id",
+        ),
+        Index(
+            "uq_documents_external_version",
+            "organization_id",
+            "knowledge_base_id",
+            "external_provider",
+            "external_resource_id",
+            "version_number",
+            unique=True,
+            postgresql_where=text("external_provider IS NOT NULL"),
+        ),
+        Index(
+            "uq_documents_external_latest",
+            "organization_id",
+            "knowledge_base_id",
+            "external_provider",
+            "external_resource_id",
+            unique=True,
+            postgresql_where=text(
+                "external_provider IS NOT NULL AND is_latest_version"
+            ),
         ),
     )
 
@@ -167,6 +277,12 @@ class Document(TimestampMixin, Base):
     error_code: Mapped[str | None] = mapped_column(String(64))
     error_message: Mapped[str | None] = mapped_column(Text)
     metadata_json: Mapped[dict | None] = mapped_column("metadata", JSON, nullable=True)
+    external_provider: Mapped[str | None] = mapped_column(String(32))
+    external_resource_id: Mapped[str | None] = mapped_column(String(255))
+    external_url: Mapped[str | None] = mapped_column(Text)
+    external_last_modified: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    version_number: Mapped[int] = mapped_column(Integer, default=1, server_default="1", nullable=False)
+    is_latest_version: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true", nullable=False)
 
 
 class DocumentChunk(TimestampMixin, Base):

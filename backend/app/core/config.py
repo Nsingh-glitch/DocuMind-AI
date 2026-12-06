@@ -20,6 +20,16 @@ class Settings(BaseSettings):
     jwt_secret_key: SecretStr = SecretStr(
         "local-development-secret-change-this-before-deploying-123456"
     )
+    integrations_encryption_key: SecretStr | None = None
+    notion_client_id: str | None = None
+    notion_client_secret: SecretStr | None = None
+    notion_redirect_uri: str | None = None
+    google_drive_client_id: str | None = None
+    google_drive_client_secret: SecretStr | None = None
+    google_drive_redirect_uri: str | None = None
+    google_drive_api_key: str | None = None
+    google_drive_app_id: str | None = None
+    frontend_base_url: str = "http://localhost:5173"
     access_token_expire_minutes: int = 60
     cors_origins: str = "http://localhost:3000,http://localhost:5173"
     s3_endpoint_url: str = "http://localhost:9000"
@@ -58,6 +68,49 @@ class Settings(BaseSettings):
     @classmethod
     def empty_gemini_key_is_unset(cls, value: Any) -> Any:
         return value or None
+
+    @field_validator(
+        "integrations_encryption_key",
+        "notion_client_id",
+        "notion_client_secret",
+        "notion_redirect_uri",
+        "google_drive_client_id",
+        "google_drive_client_secret",
+        "google_drive_redirect_uri",
+        "google_drive_api_key",
+        "google_drive_app_id",
+        mode="before",
+    )
+    @classmethod
+    def empty_integration_setting_is_unset(cls, value: Any) -> Any:
+        return value or None
+
+    @field_validator("google_drive_app_id")
+    @classmethod
+    def validate_google_drive_app_id(cls, value: str | None) -> str | None:
+        if value is not None and (not value.isdigit() or int(value) < 1):
+            raise ValueError("GOOGLE_DRIVE_APP_ID must be a positive Google Cloud project number")
+        return value
+
+    @property
+    def notion_oauth_enabled(self) -> bool:
+        return bool(
+            self.notion_client_id
+            and self.notion_client_secret
+            and self.notion_redirect_uri
+        )
+
+    @property
+    def google_drive_oauth_enabled(self) -> bool:
+        return bool(
+            self.google_drive_client_id
+            and self.google_drive_client_secret
+            and self.google_drive_redirect_uri
+        )
+
+    @property
+    def google_drive_picker_enabled(self) -> bool:
+        return bool(self.google_drive_api_key and self.google_drive_app_id)
 
     @model_validator(mode="after")
     def validate_indexing_settings(self) -> "Settings":

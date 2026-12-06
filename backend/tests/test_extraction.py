@@ -294,6 +294,37 @@ def test_extraction_retries_gemini_429_with_retry_delay(monkeypatch):
     assert slept == [3.5]
 
 
+def test_extraction_retries_transient_server_errors(monkeypatch):
+    async def no_wait():
+        return None
+
+    slept = []
+
+    async def fake_sleep(seconds):
+        slept.append(seconds)
+
+    monkeypatch.setattr(extraction_service, "pace_gemini_request", no_wait)
+    monkeypatch.setattr(extraction_service.asyncio, "sleep", fake_sleep)
+    models = FakeModels(
+        [
+            errors.ServerError(503, {"error": {"message": "Service unavailable"}}),
+            '{"value":"ready"}',
+        ]
+    )
+    fields = [ExtractionField(name="value", type="string", description="A value.")]
+    chunks = [SimpleNamespace(content="A source.", page_number=1, section_heading=None)]
+
+    result = asyncio.run(
+        make_extraction_service(models).extract_document(
+            "source.pdf", chunks, fields, "single"
+        )
+    )
+
+    assert result == {"value": "ready"}
+    assert len(models.calls) == 2
+    assert slept == [2.0]
+
+
 def test_extraction_reports_persistent_rate_limit_as_document_error(monkeypatch):
     async def no_wait():
         return None
@@ -450,7 +481,7 @@ def test_extraction_endpoint_scopes_documents_and_returns_typed_rows(monkeypatch
     assert MAX_CONTEXT_CHUNKS in chunk_query.compile().params.values()
 
 
-def test_list_extraction_flattens_and_deduplicates_overlapping_windows(monkeypatch):
+def test_list_extraction_merges_fields_across_overlapping_windows(monkeypatch):
     organization_id = uuid4()
     knowledge_base_id = uuid4()
     document_id = uuid4()
@@ -462,8 +493,8 @@ def test_list_extraction_flattens_and_deduplicates_overlapping_windows(monkeypat
     document = SimpleNamespace(
         id=document_id,
         filename="courses.pdf",
-        page_count=9,
-        chunk_count=9,
+        page_count=16,
+        chunk_count=16,
     )
     chunks = [SimpleNamespace(content="course catalog", chunk_index=0)]
     db = FakeExtractionSession(knowledge_base, [document], chunks)
@@ -472,10 +503,11 @@ def test_list_extraction_flattens_and_deduplicates_overlapping_windows(monkeypat
         def __init__(self):
             self.results = [
                 [
-                    {"course_code": "BIO-101", "course_title": None},
-                    {"course_code": "CHEM-201", "course_title": "Chemistry"},
+                    {"course_code": "BIO-101", "credits": 3, "units": None},
+                    {"course_code": "CHEM-201", "credits": 4, "units": None},
                 ],
-                [{"course_code": "BIO-101", "course_title": "Biology"}],
+                [],
+                [{"course_code": "BIO-101", "credits": None, "units": 4}],
                 [],
             ]
 
@@ -496,13 +528,20 @@ def test_list_extraction_flattens_and_deduplicates_overlapping_windows(monkeypat
             return None
 
     monkeypatch.setattr(extraction_api, "StructuredExtractionService", FakeExtractionService)
+    window_delays = []
+
+    async def no_window_delay(seconds):
+        window_delays.append(seconds)
+
+    monkeypatch.setattr(extraction_api.asyncio, "sleep", no_window_delay)
     payload = ExtractionRunRequest(
         knowledge_base_id=knowledge_base_id,
         document_ids=[document_id],
         extraction_mode="list",
         fields=[
             ExtractionField(name="course_code", type="string", description="Course identifier."),
-            ExtractionField(name="course_title", type="string", description="Course title."),
+            ExtractionField(name="credits", type="number", description="Course credits."),
+            ExtractionField(name="units", type="number", description="Course units."),
         ],
     )
 
@@ -515,10 +554,13 @@ def test_list_extraction_flattens_and_deduplicates_overlapping_windows(monkeypat
     )
 
     assert len(result.rows) == 2
-    assert result.rows[0].data == {"course_code": "BIO-101", "course_title": "Biology"}
-    assert result.rows[1].data == {"course_code": "CHEM-201", "course_title": "Chemistry"}
-    assert all(row.extraction_status == "complete" for row in result.rows)
-    assert all(row.fields_populated == "2/2" for row in result.rows)
+    assert result.rows[0].data == {"course_code": "BIO-101", "credits": 3, "units": 4}
+    assert result.rows[1].data == {"course_code": "CHEM-201", "credits": 4, "units": None}
+    assert result.rows[0].extraction_status == "complete"
+    assert result.rows[0].fields_populated == "3/3"
+    assert result.rows[1].extraction_status == "partial"
+    assert result.rows[1].fields_populated == "2/3"
+    assert window_delays == [2.0, 2.0, 2.0]
 
 
 def test_map_reduce_stops_after_nontransient_400_for_document(monkeypatch):

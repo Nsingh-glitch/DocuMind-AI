@@ -772,3 +772,184 @@ a { color: inherit; text-decoration: none; }
   .extraction-result-actions { gap: 5px; }
   .secondary-button.extraction-export { flex: 1; justify-content: center; }
 }
+.kb-insights-link { display: inline-flex; align-items: center; gap: 5px; margin-top: 9px; padding: 4px 7px; color: var(--accent); background: var(--accent-soft); border: 1px solid rgba(181,243,109,.13); border-radius: 5px; font-size: 8px; cursor: pointer; }
+.kb-insights-link:hover { border-color: rgba(181,243,109,.32); }
+.insights-backdrop { position: fixed; z-index: 30; inset: 0; display: grid; place-items: center; padding: 22px; background: rgba(3,5,9,.76); backdrop-filter: blur(7px); }
+.insights-dialog { display: flex; width: min(940px, 100%); max-height: min(880px, 90dvh); flex-direction: column; overflow: hidden; background: var(--page); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 24px 90px rgba(0,0,0,.5); animation: modal-enter .18s ease-out; }
+.insights-dialog-header { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 14px; padding: 17px 21px; background: var(--surface); border-bottom: 1px solid var(--line-soft); }
+.insights-dialog-title { display: flex; min-width: 0; align-items: center; gap: 11px; }
+.insights-dialog-icon { display: grid; width: 35px; height: 35px; flex: 0 0 auto; place-items: center; color: var(--accent); background: var(--accent-soft); border: 1px solid rgba(181,243,109,.15); border-radius: 9px; }
+.insights-dialog-title .page-eyebrow { font-size: 8px; }
+.insights-dialog-title h2 { overflow: hidden; margin: 4px 0 0; font-family: Manrope, sans-serif; font-size: 16px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.insights-dialog-body { min-height: 220px; overflow-y: auto; padding: 18px 21px 24px; scrollbar-color: var(--line) transparent; scrollbar-width: thin; }
+.insights-loading { display: flex; min-height: 220px; align-items: center; justify-content: center; gap: 9px; color: var(--muted); font-size: 11px; }
+.insights-empty { display: flex; min-height: 300px; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.insights-empty .empty-icon { color: var(--accent); background: var(--accent-soft); }
+.insights-empty h3 { margin: 14px 0 6px; font-size: 14px; }
+.insights-empty p { max-width: 380px; margin: 0 0 16px; color: var(--muted); font-size: 10px; line-height: 1.65; }
+.insights-empty small { margin-top: 9px; color: var(--faint); font-size: 9px; }
+.insights-empty .primary-button { display: inline-flex; align-items: center; gap: 7px; min-height: 35px; padding: 0 12px; }
+.insights-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; color: var(--muted); font-size: 9px; }
+.insights-refresh { display: inline-flex; align-items: center; gap: 6px; padding: 6px 8px; color: var(--accent); background: var(--accent-soft); border: 1px solid rgba(181,243,109,.15); border-radius: 5px; font-size: 9px; cursor: pointer; }
+.insights-refresh:disabled { opacity: .6; cursor: progress; }
+.insights-stale { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 10px 12px; color: var(--warning); background: rgba(243,201,121,.08); border: 1px solid rgba(243,201,121,.19); border-radius: 6px; font-size: 9px; }
+.insights-summary-card { padding: 16px; background: linear-gradient(130deg, rgba(181,243,109,.07), var(--surface)); border: 1px solid rgba(181,243,109,.16); border-radius: 9px; }
+.insights-section-label { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font-family: "DM Mono", monospace; font-size: 8px; letter-spacing: .9px; }
+.insights-summary-card p { margin: 11px 0 0; color: var(--text-secondary); font-size: 11px; line-height: 1.8; }
+.insights-section { margin-top: 22px; }
+.insights-section-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.insights-section-heading h3 { margin: 0 0 4px; font-family: Manrope, sans-serif; font-size: 13px; font-weight: 650; }
+.insights-section-heading span { color: var(--muted); font-size: 9px; }
+.insights-count { padding: 4px 6px; color: var(--accent) !important; background: var(--accent-soft); border-radius: 4px; font-size: 8px !important; white-space: nowrap; }
+.insights-topic-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.insights-topic-card { min-width: 0; padding: 12px; background: var(--surface); border: 1px solid var(--line-soft); border-radius: 7px; }
+.insights-topic-card > div { display: flex; align-items: flex-start; justify-content: space-between; gap: 9px; }
+.insights-topic-card strong { color: var(--text); font-size: 10px; font-weight: 600; }
+.insights-topic-card > div span { flex: 0 0 auto; padding: 3px 5px; color: var(--accent); background: var(--accent-soft); border-radius: 4px; font-size: 7px; }
+.insights-topic-card p { margin: 8px 0; color: var(--text-secondary); font-size: 9px; line-height: 1.65; }
+.insights-topic-card small, .insights-faq-answer small { display: block; overflow: hidden; color: var(--faint); font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
+.insights-faq-list { overflow: hidden; background: var(--surface); border: 1px solid var(--line-soft); border-radius: 7px; }
+.insights-faq + .insights-faq { border-top: 1px solid var(--line-soft); }
+.insights-faq-question { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px; padding: 12px; color: var(--text-secondary); background: transparent; border: 0; text-align: left; font-size: 10px; cursor: pointer; }
+.insights-faq-question:hover, .insights-faq-question[aria-expanded="true"] { color: var(--text); }
+.insights-faq-question svg { flex: 0 0 auto; color: var(--muted); transition: transform .16s ease; }
+.insights-faq-question[aria-expanded="true"] svg { color: var(--accent); transform: rotate(180deg); }
+.insights-faq-answer { padding: 0 12px 13px; }
+.insights-faq-answer p { margin: 0 0 8px; color: var(--text-secondary); font-size: 9px; line-height: 1.7; }
+.insights-ask-link { display: inline-flex; align-items: center; gap: 5px; margin-top: 9px; color: var(--accent); font-size: 9px; }
+.insights-ask-link:hover { color: var(--text); }
+.insights-error { color: var(--danger) !important; }
+@media (max-width: 640px) {
+  .insights-backdrop { padding: 10px; }
+  .insights-dialog { max-height: 94dvh; }
+  .insights-dialog-header { padding: 13px 14px; }
+  .insights-dialog-body { padding: 14px; }
+  .insights-topic-grid { grid-template-columns: 1fr; }
+}
+.integration-notice { display: flex; align-items: center; gap: 8px; margin: -10px 0 18px; padding: 10px 12px; color: var(--accent); background: var(--accent-soft); border: 1px solid rgba(181,243,109,.17); border-radius: 6px; font-size: 10px; }
+.integration-notice > button { display: grid; width: 22px; height: 22px; place-items: center; margin-left: auto; color: inherit; background: transparent; border: 0; cursor: pointer; }
+.integrations-provider-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
+.integration-provider-card { min-width: 0; padding: 19px; background: var(--surface); border: 1px solid var(--line-soft); border-radius: 9px; }
+.notion-provider { background: linear-gradient(140deg, color-mix(in srgb, var(--accent-soft) 42%, var(--surface)), var(--surface) 48%); border-color: rgba(181,243,109,.17); }
+.integration-provider-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.integration-provider-icon { display: grid; width: 39px; height: 39px; flex: 0 0 auto; place-items: center; border-radius: 10px; }
+.notion-mark { color: #141414; background: #f5f5f3; font-family: Manrope, sans-serif; font-size: 22px; font-weight: 800; }
+.drive-mark { color: #8cafff; background: rgba(111,153,255,.1); }
+.integration-status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 7px; color: var(--muted); background: var(--surface-raised); border: 1px solid var(--line); border-radius: 99px; font-size: 8px; }
+.integration-status-pill i { width: 6px; height: 6px; background: var(--faint); border-radius: 50%; }
+.integration-status-pill.connected { color: var(--accent); border-color: rgba(181,243,109,.16); }
+.integration-status-pill.connected i { background: var(--accent); box-shadow: 0 0 7px rgba(181,243,109,.45); }
+.integration-status-pill.error { color: var(--warning); border-color: rgba(243,201,121,.2); }
+.integration-status-pill.error i { background: var(--warning); }
+.integration-provider-card h2 { margin: 15px 0 6px; font-family: Manrope, sans-serif; font-size: 16px; font-weight: 700; letter-spacing: -.3px; }
+.integration-provider-card > p { max-width: 410px; min-height: 34px; margin: 0; color: var(--muted); font-size: 10px; line-height: 1.65; }
+.integration-account { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; margin-top: 12px; padding: 6px 8px; overflow: hidden; color: var(--text-secondary); background: var(--page); border: 1px solid var(--line-soft); border-radius: 5px; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.integration-account svg { flex: 0 0 auto; color: var(--accent); }
+.integration-card-footer { display: flex; min-height: 37px; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; padding-top: 11px; border-top: 1px solid var(--line-soft); }
+.integration-card-footer > span { color: var(--faint); font-size: 8px; }
+.integration-small-button { display: inline-flex; min-height: 29px; align-items: center; gap: 6px; padding: 0 9px; font-size: 9px; white-space: nowrap; }
+.integration-actions { display: flex; align-items: center; gap: 4px; }
+.integration-actions .icon-button { width: 27px; height: 27px; }
+.integration-drive-placeholder { display: flex; min-height: 38px; align-items: center; gap: 7px; margin-top: 12px; color: var(--faint); font-size: 8px; }
+.integration-drive-placeholder svg { color: var(--blue); }
+.integration-config-needed { color: var(--warning) !important; }
+.google-drive-browser { margin-top: 14px; }
+.google-drive-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 13px 0; border-bottom: 1px solid var(--line-soft); }
+.google-drive-toolbar > div:first-child { display: flex; flex-direction: column; gap: 5px; }
+.google-drive-toolbar strong { color: var(--text-secondary); font-size: 9px; font-weight: 600; }
+.google-drive-toolbar span { color: var(--faint); font-size: 8px; }
+.google-drive-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
+.google-drive-actions button { display: inline-flex; min-height: 32px; align-items: center; gap: 6px; padding: 0 9px; font-size: 8px; }
+.google-drive-file-list { display: flex; max-height: 420px; flex-direction: column; margin-top: 10px; overflow-y: auto; border: 1px solid var(--line-soft); border-radius: 6px; }
+.google-drive-file-row .notion-page-title { flex: 1; }
+.drive-file-icon { color: #8cafff; background: rgba(111,153,255,.1); }
+.google-drive-file-row .notion-page-badge { text-transform: capitalize; }
+.notion-browser-panel { padding: 19px; background: var(--surface); border: 1px solid var(--line-soft); border-radius: 9px; }
+.notion-browser-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--line-soft); }
+.notion-browser-header h2 { margin: 5px 0; font-family: Manrope, sans-serif; font-size: 17px; font-weight: 700; }
+.notion-browser-header p { max-width: 520px; margin: 0; color: var(--muted); font-size: 9px; line-height: 1.6; }
+.notion-kb-select { width: min(250px, 42%); flex: 0 0 auto; }
+.notion-kb-select > label { display: block; margin-bottom: 6px; color: var(--faint); font-family: "DM Mono", monospace; font-size: 7px; letter-spacing: .8px; }
+.notion-select-wrap { position: relative; }
+.notion-select-wrap select { width: 100%; min-height: 34px; appearance: none; padding: 0 30px 0 9px; overflow: hidden; color: var(--text-secondary); background: var(--page); border: 1px solid var(--line); border-radius: 5px; outline: none; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.notion-select-wrap > svg { position: absolute; top: 50%; right: 9px; color: var(--muted); pointer-events: none; transform: translateY(-50%); }
+.notion-browser-tools { display: flex; align-items: center; gap: 12px; margin: 13px 0 9px; }
+.notion-search { display: flex; min-height: 34px; flex: 1; align-items: center; gap: 8px; padding: 0 9px; color: var(--muted); background: var(--page); border: 1px solid var(--line-soft); border-radius: 5px; }
+.notion-search:focus-within { border-color: rgba(181,243,109,.4); }
+.notion-search input { width: 100%; min-width: 0; color: var(--text); background: transparent; border: 0; outline: none; font-size: 9px; }
+.notion-search input::placeholder { color: var(--faint); }
+.notion-search button { display: grid; width: 22px; height: 22px; flex: 0 0 auto; place-items: center; color: var(--muted); background: transparent; border: 0; cursor: pointer; }
+.notion-page-count { color: var(--faint); font-family: "DM Mono", monospace; font-size: 8px; white-space: nowrap; }
+.notion-page-list { display: flex; max-height: 440px; flex-direction: column; overflow-y: auto; border: 1px solid var(--line-soft); border-radius: 6px; scrollbar-color: var(--line) transparent; scrollbar-width: thin; }
+.notion-page-row { display: flex; min-height: 55px; align-items: center; gap: 9px; padding: 7px 9px; background: var(--page); }
+.notion-page-row + .notion-page-row { border-top: 1px solid var(--line-soft); }
+.notion-page-row.selected { background: color-mix(in srgb, var(--accent-soft) 38%, var(--page)); }
+.notion-page-select { display: flex; min-width: 0; flex: 1; align-items: center; gap: 9px; cursor: pointer; }
+.notion-page-select input { width: 14px; height: 14px; flex: 0 0 auto; accent-color: var(--accent); }
+.notion-page-select input:disabled { opacity: .45; cursor: not-allowed; }
+.notion-file-icon { display: grid; width: 29px; height: 29px; flex: 0 0 auto; place-items: center; color: var(--accent); background: var(--accent-soft); border-radius: 6px; }
+.notion-page-title { display: flex; min-width: 0; flex-direction: column; gap: 5px; }
+.notion-page-title strong { overflow: hidden; color: var(--text-secondary); font-size: 9px; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
+.notion-page-title small { display: flex; align-items: center; gap: 6px; color: var(--faint); font-size: 7px; }
+.notion-page-title a { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); }
+.notion-page-title a:hover { color: var(--accent); }
+.notion-page-badge { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 5px; color: var(--muted); font-size: 7px; white-space: nowrap; }
+.notion-page-badge.updated { color: var(--warning); }
+.notion-resync-button { display: inline-flex; min-height: 26px; flex: 0 0 auto; align-items: center; gap: 5px; padding: 0 7px; color: var(--accent); background: var(--accent-soft); border: 1px solid rgba(181,243,109,.13); border-radius: 4px; font-size: 7px; cursor: pointer; }
+.notion-resync-button:disabled { opacity: .45; cursor: progress; }
+.notion-loading, .notion-list-empty { display: flex; min-height: 130px; align-items: center; justify-content: center; gap: 9px; color: var(--muted); font-size: 9px; }
+.notion-list-empty { flex-wrap: wrap; align-content: center; padding: 18px; text-align: center; }
+.notion-list-empty svg { color: var(--faint); }
+.notion-empty-inline { margin-top: 12px; padding: 10px; color: var(--muted); background: var(--page); border: 1px dashed var(--line); border-radius: 5px; font-size: 9px; }
+.notion-browser-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 12px; }
+.notion-footer-left { display: flex; gap: 9px; }
+.notion-footer-left .text-button { color: var(--muted); font-size: 8px; }
+.notion-sync-button { display: inline-flex; min-height: 34px; align-items: center; gap: 7px; padding: 0 11px; font-size: 9px; }
+.notion-sync-button:disabled { opacity: .45; cursor: not-allowed; }
+.notion-sync-results { margin-top: 13px; overflow: hidden; background: var(--page); border: 1px solid var(--line-soft); border-radius: 6px; }
+.notion-sync-results-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px; color: var(--text-secondary); border-bottom: 1px solid var(--line-soft); font-size: 9px; }
+.notion-sync-results-heading > span { color: var(--muted); font-size: 8px; }
+.notion-sync-results-heading b { color: var(--accent); font-weight: 600; }
+.notion-sync-result-list { max-height: 180px; overflow-y: auto; }
+.notion-sync-result { display: flex; min-height: 31px; align-items: center; gap: 7px; padding: 6px 10px; color: var(--text-secondary); font-size: 8px; }
+.notion-sync-result + .notion-sync-result { border-top: 1px solid var(--line-soft); }
+.notion-sync-result > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notion-sync-result > small { margin-left: auto; color: var(--faint); font-size: 7px; }
+.notion-sync-result.success > svg { color: var(--accent); }
+.notion-sync-result.skipped > svg { color: var(--muted); }
+.notion-sync-result.failed > svg { color: var(--danger); }
+.integration-modal-backdrop { position: fixed; z-index: 31; inset: 0; display: grid; place-items: center; padding: 18px; background: rgba(3,5,9,.76); backdrop-filter: blur(7px); }
+.integration-connect-modal { width: min(450px, 100%); padding: 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 11px; box-shadow: 0 22px 70px rgba(0,0,0,.5); animation: modal-enter .18s ease-out; }
+.integration-connect-modal > header { display: flex; align-items: center; gap: 10px; }
+.integration-connect-modal > header > div:nth-child(2) { flex: 1; min-width: 0; }
+.integration-connect-modal > header .page-eyebrow { font-size: 7px; }
+.integration-connect-modal > header h2 { margin: 3px 0 0; font-family: Manrope, sans-serif; font-size: 15px; font-weight: 650; }
+.integration-connect-tabs { display: flex; gap: 4px; margin: 19px 0 14px; padding: 3px; background: var(--page); border: 1px solid var(--line-soft); border-radius: 6px; }
+.integration-connect-tabs button { flex: 1; min-height: 29px; padding: 0 7px; color: var(--muted); background: transparent; border: 0; border-radius: 4px; font-size: 8px; cursor: pointer; }
+.integration-connect-tabs button.active { color: var(--accent); background: var(--surface-raised); box-shadow: 0 1px 5px rgba(0,0,0,.18); }
+.integration-oauth-panel, .integration-token-form { color: var(--text-secondary); }
+.integration-oauth-panel p, .integration-token-form > p { margin: 0 0 13px; color: var(--muted); font-size: 9px; line-height: 1.7; }
+.integration-oauth-panel .primary-button { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 10px; font-size: 9px; }
+.integration-token-form .field-label { font-size: 9px; }
+.integration-token-form .text-input { margin-top: 6px; font-family: "DM Mono", monospace; font-size: 9px; }
+.integration-token-note { display: flex; align-items: center; gap: 6px; margin-top: 10px; color: var(--muted); font-size: 8px; }
+.integration-token-note svg { color: var(--accent); }
+.integration-token-form .full-button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; margin-top: 13px; font-size: 9px; }
+.integration-modal-error { margin: 10px 0 0; color: var(--danger); font-size: 9px; }
+@media (max-width: 760px) {
+  .integrations-provider-grid { grid-template-columns: 1fr; }
+  .notion-browser-header { flex-direction: column; }
+  .notion-kb-select { width: min(100%, 360px); }
+  .google-drive-toolbar { align-items: flex-start; flex-direction: column; }
+  .google-drive-actions { justify-content: flex-start; }
+}
+@media (max-width: 520px) {
+  .notion-browser-panel { padding: 13px; }
+  .notion-page-row { flex-wrap: wrap; }
+  .notion-page-select { flex-basis: calc(100% - 5px); }
+  .notion-page-badge { margin-left: 52px; }
+  .google-drive-file-row .notion-page-badge { margin-left: 38px; }
+  .notion-resync-button { margin-left: auto; }
+  .notion-sync-results-heading { align-items: flex-start; flex-direction: column; }
+  .integration-provider-card { padding: 15px; }
+}

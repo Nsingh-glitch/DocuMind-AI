@@ -8,6 +8,8 @@ from app.api import (
     chat,
     documents,
     extraction,
+    integrations,
+    insights,
     knowledge_bases,
     organizations,
 )
@@ -38,6 +40,16 @@ app.include_router(
     knowledge_bases.router,
     prefix="/api/knowledge-bases",
     tags=["knowledge bases"],
+)
+app.include_router(
+    insights.router,
+    prefix="/api/knowledge-bases",
+    tags=["knowledge-base insights"],
+)
+app.include_router(
+    integrations.router,
+    prefix="/api/integrations",
+    tags=["integrations"],
 )
 app.include_router(
     documents.router,

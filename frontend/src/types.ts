@@ -29,6 +29,121 @@ export interface KnowledgeBase {
   updated_at: string;
 }
 
+export interface IntegrationProvider {
+  provider: "notion" | "google_drive";
+  connection_id: string | null;
+  oauth_enabled: boolean;
+  picker_enabled: boolean;
+  status: "connected" | "disconnected" | "error";
+  account_label: string | null;
+  last_synced_at: string | null;
+}
+
+export interface IntegrationsResponse {
+  providers: IntegrationProvider[];
+}
+
+export interface NotionOAuthStart {
+  authorization_url: string;
+}
+
+export interface GoogleDriveOAuthStart {
+  authorization_url: string;
+}
+
+export interface GoogleDrivePickerToken {
+  access_token: string;
+  developer_key: string;
+  app_id: string;
+}
+
+export interface GoogleDriveFile {
+  id: string;
+  name: string;
+  mimeType: string;
+}
+
+export interface GoogleDriveSyncItem {
+  file_id: string;
+  title: string;
+  document_id: string | null;
+  version_number: number | null;
+  reason: string | null;
+}
+
+export interface GoogleDriveSyncResponse {
+  synced: GoogleDriveSyncItem[];
+  skipped: GoogleDriveSyncItem[];
+  failed: GoogleDriveSyncItem[];
+}
+
+export interface NotionConnection {
+  id: string;
+  provider: "notion" | "google_drive";
+  status: "connected" | "disconnected" | "error";
+  account_label: string | null;
+  last_synced_at: string | null;
+}
+
+export interface NotionPage {
+  id: string;
+  title: string;
+  url: string;
+  last_edited_time: string;
+  is_imported: boolean;
+  needs_sync: boolean;
+  document_id: string | null;
+  version_number: number | null;
+  status: DocumentStatus | null;
+}
+
+export interface NotionPagesResponse {
+  pages: NotionPage[];
+  next_cursor: string | null;
+}
+
+export interface NotionSyncItem {
+  page_id: string;
+  title: string;
+  document_id: string | null;
+  version_number: number | null;
+  reason: string | null;
+}
+
+export interface NotionSyncResponse {
+  synced: NotionSyncItem[];
+  skipped: NotionSyncItem[];
+  failed: NotionSyncItem[];
+}
+
+export interface KnowledgeBaseInsightTopic {
+  title: string;
+  description: string;
+  document_count: number;
+  sample_documents: string[];
+}
+
+export interface KnowledgeBaseInsightFAQ {
+  question: string;
+  answer: string;
+  source_documents: string[];
+}
+
+export interface KnowledgeBaseInsights {
+  summary: string;
+  topics: KnowledgeBaseInsightTopic[];
+  faqs: KnowledgeBaseInsightFAQ[];
+  document_count_snapshot: number;
+  latest_document_updated_at_snapshot: string | null;
+  generated_at: string;
+}
+
+export interface KnowledgeBaseInsightsResponse {
+  insights: KnowledgeBaseInsights | null;
+  is_stale: boolean;
+  completed_document_count: number;
+}
+
 export type DocumentStatus =
   | "uploaded"
   | "processing"
@@ -50,6 +165,12 @@ export interface Document {
   chunk_count: number;
   error_code: string | null;
   error_message: string | null;
+  external_provider: string | null;
+  external_resource_id: string | null;
+  external_url: string | null;
+  external_last_modified: string | null;
+  version_number: number;
+  is_latest_version: boolean;
   created_at: string;
   updated_at: string;
 }
