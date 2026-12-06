@@ -35,12 +35,18 @@ export class ApiError extends Error {
   }
 }
 
-function requestHeaders(init?: RequestInit): Headers {
+function requestHeaders(path?: string, init?: RequestInit): Headers {
   const headers = new Headers(init?.headers);
   const token = localStorage.getItem("documind.token");
   const organizationId = localStorage.getItem("documind.organizationId");
-  if (token) headers.set("Authorization", `Bearer ${token}`);
-  if (organizationId) headers.set("X-Organization-Id", organizationId);
+  const isLoginOrRegister =
+    path === "/api/auth/login" || path === "/api/auth/register";
+  const skipsOrganization =
+    path?.startsWith("/api/auth/") || path?.startsWith("/api/organizations");
+  if (isLoginOrRegister) headers.delete("Authorization");
+  else if (token) headers.set("Authorization", `Bearer ${token}`);
+  if (skipsOrganization) headers.delete("X-Organization-Id");
+  else if (organizationId) headers.set("X-Organization-Id", organizationId);
   if (init?.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
@@ -50,7 +56,7 @@ function requestHeaders(init?: RequestInit): Headers {
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
-    headers: requestHeaders(init),
+    headers: requestHeaders(path, init),
   });
   if (!response.ok) {
     let message = `Request failed (${response.status})`;
@@ -74,14 +80,20 @@ export const api = {
     email: string;
     full_name: string;
     password: string;
+    avatar_id?: string | null;
   }) =>
     request<User>("/api/auth/register", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
   login: (payload: { email: string; password: string }) =>
-    request<{ access_token: string; token_type: "bearer" }>("/api/auth/login", {
+    request<{ access_token: string; token_type: "bearer"; avatar_id: string | null }>("/api/auth/login", {
       method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateProfile: (payload: { full_name?: string; avatar_id?: string }) =>
+    request<User>("/api/auth/me", {
+      method: "PATCH",
       body: JSON.stringify(payload),
     }),
   logout: () => request<void>("/api/auth/logout", { method: "POST" }),
@@ -260,7 +272,10 @@ export async function* streamMessage(
     `${API_BASE_URL}/api/chat/conversations/${conversationId}/messages`,
     {
       method: "POST",
-      headers: requestHeaders({ body }),
+      headers: requestHeaders(`/api/chat/conversations/${conversationId}/messages`, {
+        method: "POST",
+        body,
+      }),
       body,
       signal,
     },

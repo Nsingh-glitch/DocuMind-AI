@@ -296,7 +296,19 @@ export function IntegrationsPage() {
         </article>
         <article className="integration-provider-card google-drive-provider">
           <div className="integration-provider-top">
-            <div className="integration-provider-icon drive-mark"><HardDrive size={19} /></div>
+            <div className="integration-provider-icon drive-mark">
+              <svg
+                viewBox="0 0 48 36"
+                width="20"
+                height="19"
+                role="img"
+                aria-label="Google Drive"
+              >
+                <path fill="#00832d" d="M14 2h9L12 21H3z" />
+                <path fill="#ffba00" d="M25 2h9l11 19h-9z" />
+                <path fill="#0066da" d="M3 23h42l-5 9H8z" />
+              </svg>
+            </div>
             <span className={`integration-status-pill ${googleDrive?.status ?? "disconnected"}`}>
               <i />{googleDrive?.status === "connected" ? "Connected" : googleDrive?.status === "error" ? "Reconnect needed" : "Not connected"}
             </span>

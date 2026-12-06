@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="100%" role="img" aria-label="DocuMind AI Banner">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#090d0a"/>
+      <stop offset="55%" stop-color="#0f1511"/>
+      <stop offset="100%" stop-color="#111a12"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="78%" cy="50%" r="42%">
+      <stop offset="0%" stop-color="#a3e635" stop-opacity="0.24"/>
+      <stop offset="60%" stop-color="#a3e635" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#a3e635" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
+      <path d="M 36 0 L 0 0 0 36" fill="none" stroke="#a3e635" stroke-opacity="0.06" stroke-width="1"/>
+    </pattern>
+    <style>
+      .title { font: 700 48px 'Segoe UI', system-ui, -apple-system, sans-serif; fill: #f5f7f2; letter-spacing: -1px; }
+      .accent { fill: #a3e635; }
+      .sub { font: 400 18px 'Segoe UI', system-ui, -apple-system, sans-serif; fill: #9ca3af; }
+      .pill { font: 600 11px 'Segoe UI', system-ui, sans-serif; fill: #d9f99d; letter-spacing: 1.5px; }
+      .badge-txt { font: 600 12px 'Segoe UI', system-ui, sans-serif; fill: #e5e7eb; }
+      .orbit-slow { transform-origin: 960px 160px; animation: spin 26s linear infinite; }
+      .orbit-rev { transform-origin: 960px 160px; animation: spinRev 18s linear infinite; }
+      .pulse { animation: pulseAnim 2.4s ease-in-out infinite; }
+      @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+      @keyframes spinRev { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+      @keyframes pulseAnim { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+    </style>
+  </defs>
+
+  <rect width="1200" height="320" rx="18" fill="url(#bg)"/>
+  <rect width="1200" height="320" rx="18" fill="url(#grid)"/>
+  <rect width="1200" height="320" rx="18" fill="url(#glow)"/>
+  <rect x="1" y="1" width="1198" height="318" rx="17" fill="none" stroke="#243025" stroke-width="1.5"/>
+
+  <!-- Animated Orbital Graphic -->
+  <g class="orbit-slow">
+    <circle cx="960" cy="160" r="108" fill="none" stroke="#a3e635" stroke-opacity="0.22" stroke-width="1.2" stroke-dasharray="6 8"/>
+    <circle cx="960" cy="52" r="5" fill="#a3e635"/>
+    <circle cx="1068" cy="160" r="3.5" fill="#bef264" fill-opacity="0.8"/>
+  </g>
+  <g class="orbit-rev">
+    <circle cx="960" cy="160" r="68" fill="none" stroke="#a3e635" stroke-opacity="0.35" stroke-width="1.2" stroke-dasharray="3 6"/>
+    <circle cx="892" cy="160" r="4" fill="#d9f99d"/>
+  </g>
+  <circle cx="960" cy="160" r="30" fill="#a3e635" class="pulse" fill-opacity="0.18"/>
+  <circle cx="960" cy="160" r="24" fill="#a3e635"/>
+  <path d="M960 146 L963.2 156.8 L974 160 L963.2 163.2 L960 174 L956.8 163.2 L946 160 L956.8 156.8 Z" fill="#090d0a"/>
+
+  <!-- Left Content -->
+  <rect x="64" y="54" width="276" height="28" rx="14" fill="#172219" stroke="#2e442c" stroke-width="1"/>
+  <circle cx="82" cy="68" r="4" fill="#a3e635" class="pulse"/>
+  <text x="96" y="72" class="pill">MULTI-TENANT AI WORKSPACE</text>
+
+  <text x="64" y="142" class="title">DocuMind <tspan class="accent">AI</tspan></text>
+  <text x="64" y="182" class="sub">Hybrid RAG Chat · Multi-Doc Comparison · Structured Extraction</text>
+  <text x="64" y="208" class="sub">KB Insights · Version Diffing · Encrypted Notion &amp; Google Drive Sync</text>
+
+  <!-- Feature Pills -->
+  <g transform="translate(64, 238)">
+    <rect width="128" height="30" rx="8" fill="#151b16" stroke="#263127"/>
+    <text x="16" y="19" class="badge-txt">FastAPI + React</text>
+    <rect x="140" width="166" height="30" rx="8" fill="#151b16" stroke="#263127"/>
+    <text x="156" y="19" class="badge-txt">pgvector + tsvector</text>
+    <rect x="318" width="136" height="30" rx="8" fill="#151b16" stroke="#263127"/>
+    <text x="334" y="19" class="badge-txt">Gemini + SSE</text>
+    <rect x="466" width="164" height="30" rx="8" fill="#151b16" stroke="#263127"/>
+    <text x="482" y="19" class="badge-txt">Notion &amp; GDrive</text>
+  </g>
+</svg>

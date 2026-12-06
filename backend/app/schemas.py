@@ -7,11 +7,14 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr, field_va
 
 from app.db.models import DocumentStatus, MessageRole, OrganizationRole
 
+AVATAR_IDS = frozenset({"fox", "panda", "frog", "lion", "tiger", "bear", "koala"})
+
 
 class UserCreate(BaseModel):
     email: EmailStr
     full_name: str = Field(min_length=1, max_length=200)
     password: str = Field(min_length=12, max_length=128)
+    avatar_id: str | None = Field(default=None, max_length=32)
 
     @field_validator("full_name")
     @classmethod
@@ -19,6 +22,30 @@ class UserCreate(BaseModel):
         value = value.strip()
         if not value:
             raise ValueError("Full name cannot be blank")
+        return value
+
+    @field_validator("avatar_id")
+    @classmethod
+    def validate_avatar_id(cls, value: str | None) -> str | None:
+        if value is not None and value not in AVATAR_IDS:
+            raise ValueError("Unsupported avatar")
+        return value
+
+
+class UserUpdate(BaseModel):
+    full_name: str | None = Field(default=None, min_length=1, max_length=100)
+    avatar_id: str | None = Field(default=None, max_length=32)
+
+    @field_validator("full_name", mode="before")
+    @classmethod
+    def trim_full_name(cls, value: str | None) -> str | None:
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("avatar_id")
+    @classmethod
+    def validate_avatar_id(cls, value: str | None) -> str | None:
+        if value is not None and value not in AVATAR_IDS:
+            raise ValueError("Unsupported avatar")
         return value
 
 
@@ -33,12 +60,14 @@ class UserRead(BaseModel):
     id: UUID
     email: EmailStr
     full_name: str
+    avatar_id: str | None
     is_active: bool
 
 
 class TokenRead(BaseModel):
     access_token: str
     token_type: str = "bearer"
+    avatar_id: str | None
 
 
 class OrganizationCreate(BaseModel):

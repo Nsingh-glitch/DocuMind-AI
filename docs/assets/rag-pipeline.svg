@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 190" width="100%" role="img" aria-label="DocuMind AI Hybrid RAG Pipeline">
+  <defs>
+    <style>
+      .card { fill: #121713; stroke: #283529; stroke-width: 1.5; }
+      .card-hi { fill: #172318; stroke: #a3e635; stroke-width: 1.6; }
+      .h { font: 700 14px 'Segoe UI', system-ui, sans-serif; fill: #f5f7f2; }
+      .p { font: 400 11.5px 'Segoe UI', system-ui, sans-serif; fill: #9ca3af; }
+      .step { font: 700 10px 'Segoe UI', system-ui, sans-serif; fill: #a3e635; letter-spacing: 1px; }
+      .flow { fill: none; stroke: #a3e635; stroke-width: 2.2; stroke-dasharray: 6 6; animation: dash 1.2s linear infinite; }
+      @keyframes dash { to { stroke-dashoffset: -24; } }
+    </style>
+  </defs>
+  <rect width="1120" height="190" rx="14" fill="#0b0f0c" stroke="#1f2920"/>
+
+  <line x1="204" y1="95" x2="246" y2="95" class="flow"/>
+  <line x1="424" y1="95" x2="466" y2="95" class="flow"/>
+  <line x1="644" y1="95" x2="686" y2="95" class="flow"/>
+  <line x1="864" y1="95" x2="906" y2="95" class="flow"/>
+
+  <g transform="translate(26, 32)">
+    <rect width="178" height="126" rx="12" class="card"/>
+    <text x="16" y="28" class="step">01 · INGEST</text>
+    <text x="16" y="54" class="h">Upload &amp; Sync</text>
+    <text x="16" y="76" class="p">PDF, DOCX, MD, TXT</text>
+    <text x="16" y="94" class="p">Notion &amp; Google Drive</text>
+    <text x="16" y="112" class="p">S3 + Version Tracking</text>
+  </g>
+
+  <g transform="translate(246, 32)">
+    <rect width="178" height="126" rx="12" class="card"/>
+    <text x="16" y="28" class="step">02 · INDEX</text>
+    <text x="16" y="54" class="h">Chunk &amp; Embed</text>
+    <text x="16" y="76" class="p">500 tok / 100 overlap</text>
+    <text x="16" y="94" class="p">gemini-embedding-001</text>
+    <text x="16" y="112" class="p">pgvector + tsvector</text>
+  </g>
+
+  <g transform="translate(466, 32)">
+    <rect width="178" height="126" rx="12" class="card-hi"/>
+    <text x="16" y="28" class="step">03 · RETRIEVE</text>
+    <text x="16" y="54" class="h">Hybrid RRF</text>
+    <text x="16" y="76" class="p">Cosine Vector Search</text>
+    <text x="16" y="94" class="p">+ Full-Text Ranking</text>
+    <text x="16" y="112" class="p">Reciprocal Rank (k=60)</text>
+  </g>
+
+  <g transform="translate(686, 32)">
+    <rect width="178" height="126" rx="12" class="card"/>
+    <text x="16" y="28" class="step">04 · REASON</text>
+    <text x="16" y="54" class="h">Gemini Synthesis</text>
+    <text x="16" y="76" class="p">Grounded Q&amp;A / Compare</text>
+    <text x="16" y="94" class="p">Map-Reduce Extraction</text>
+    <text x="16" y="112" class="p">KB Insights &amp; Diffs</text>
+  </g>
+
+  <g transform="translate(906, 32)">
+    <rect width="188" height="126" rx="12" class="card"/>
+    <text x="16" y="28" class="step">05 · DELIVER</text>
+    <text x="16" y="54" class="h">Cited Output</text>
+    <text x="16" y="76" class="p">Real-time SSE Stream</text>
+    <text x="16" y="94" class="p">Collapsible Citations</text>
+    <text x="16" y="112" class="p">CSV / Version History</text>
+  </g>
+</svg>

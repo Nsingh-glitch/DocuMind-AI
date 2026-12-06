@@ -499,6 +499,10 @@ a { color: inherit; text-decoration: none; }
 .auth-art-content h1 { z-index: 2; margin: 19px 0 13px; font-family: Manrope, sans-serif; font-size: clamp(31px, 4vw, 53px); font-weight: 600; letter-spacing: -2px; line-height: 1.13; }
 .auth-art-content h1 em { color: var(--accent); font-style: normal; }
 .auth-art-content > p { z-index: 2; max-width: 410px; margin: 0; color: #8e98a4; font-size: 12px; line-height: 1.75; }
+.auth-art h1,
+.auth-art .logo-text {
+  color: #f5f7f2;
+}
 .art-orbit { position: absolute; right: 4%; bottom: 8%; width: min(30vw, 390px); height: min(30vw, 390px); border: 1px solid rgba(181,243,109,.13); border-radius: 50%; }
 .orbit-one { transform: scale(.71); }
 .orbit-two { transform: scale(.42); border-color: rgba(148,170,255,.14); }

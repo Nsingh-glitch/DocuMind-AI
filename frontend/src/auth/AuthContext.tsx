@@ -17,8 +17,11 @@ interface AuthContextValue {
   organizationId: string | null;
   loading: boolean;
   error: string | null;
+  lightMode: boolean;
+  toggleTheme: () => void;
   login: (email: string, password: string) => Promise<void>;
-  register: (fullName: string, email: string, password: string) => Promise<void>;
+  register: (fullName: string, email: string, password: string, avatarId?: string) => Promise<void>;
+  updateProfile: (payload: { full_name?: string; avatar_id?: string }) => Promise<void>;
   setActiveOrganization: (id: string) => void;
   logout: () => Promise<void>;
 }
@@ -26,6 +29,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 const TOKEN_KEY = "documind.token";
 const ORGANIZATION_KEY = "documind.organizationId";
+const THEME_KEY = "documind.theme";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -35,6 +39,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [lightMode, setLightMode] = useState<boolean>(
+    () => localStorage.getItem(THEME_KEY) === "light",
+  );
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = lightMode ? "light" : "dark";
+  }, [lightMode]);
+
+  useEffect(() => {
+    const observer = new MutationObserver(() => {
+      setLightMode(document.documentElement.dataset.theme === "light");
+    });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
+    return () => observer.disconnect();
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    const next = document.documentElement.dataset.theme !== "light";
+    setLightMode(next);
+    localStorage.setItem(THEME_KEY, next ? "light" : "dark");
+    document.documentElement.dataset.theme = next ? "light" : "dark";
+  }, []);
 
   const loadWorkspaces = useCallback(async (currentUser: User) => {
     let memberships = await api.organizations();
@@ -53,11 +82,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const startSession = useCallback(
     async (email: string, password: string) => {
-      const token = await api.login({ email, password });
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(ORGANIZATION_KEY);
+      setOrganizationId(null);
+      setWorkspaces([]);
+      const token = await api.login({ email: email.trim().toLowerCase(), password });
       localStorage.setItem(TOKEN_KEY, token.access_token);
       const currentUser = await api.me();
-      setUser(currentUser);
       await loadWorkspaces(currentUser);
+      setUser(currentUser);
       setError(null);
     },
     [loadWorkspaces],
@@ -88,34 +121,53 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(
     async (email: string, password: string) => {
-      setLoading(true);
       try {
         await startSession(email, password);
       } catch (cause) {
         localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem(ORGANIZATION_KEY);
         setUser(null);
+        setWorkspaces([]);
+        setOrganizationId(null);
         throw cause;
-      } finally {
-        setLoading(false);
       }
     },
     [startSession],
   );
 
   const register = useCallback(
-    async (fullName: string, email: string, password: string) => {
-      setLoading(true);
+    async (fullName: string, email: string, password: string, avatarId?: string) => {
+      const normalizedEmail = email.trim().toLowerCase();
       try {
-        await api.register({ full_name: fullName, email, password });
-        await startSession(email, password);
+        await api.register({
+          full_name: fullName.trim(),
+          email: normalizedEmail,
+          password,
+          avatar_id: avatarId,
+        });
+        await startSession(normalizedEmail, password);
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : "Could not create your account.");
         throw cause;
-      } finally {
-        setLoading(false);
       }
     },
     [startSession],
+  );
+
+  const updateProfile = useCallback(
+    async (payload: { full_name?: string; avatar_id?: string }) => {
+      if (!user) throw new Error("You must be signed in to update your profile.");
+      const previousUser = user;
+      setUser({ ...user, ...payload });
+      try {
+        const updatedUser = await api.updateProfile(payload);
+        setUser(updatedUser);
+      } catch (cause) {
+        setUser(previousUser);
+        throw cause;
+      }
+    },
+    [user],
   );
 
   const setActiveOrganization = useCallback((id: string) => {
@@ -145,8 +197,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       organizationId,
       loading,
       error,
+      lightMode,
+      toggleTheme,
       login,
       register,
+      updateProfile,
       setActiveOrganization,
       logout,
     }),
@@ -157,8 +212,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       organizationId,
       loading,
       error,
+      lightMode,
+      toggleTheme,
       login,
       register,
+      updateProfile,
       setActiveOrganization,
       logout,
     ],
